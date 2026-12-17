@@ -244,8 +244,11 @@ def test_prototype_aggregation_mode(tmp_path):
     res = svc.search_bytes(photos[222][0])
     assert res["verdict"] == "exact" and res["aggregation"] == "max"
 
-    # переключение на прототипы — только конфиг, переиндексация не нужна
+    # переключение на прототипы — только конфиг, переиндексация не нужна.
+    # Стаб-фото одного товара ортогональны → косинус к их среднему ~0.71,
+    # поэтому для проверки матча понижаем t_match (в реальности фото коррелируют)
     cfg["index"] = {"aggregation": "prototype"}
+    cfg["decision"]["t_match"] = 0.60
     svc._build_prototypes()
     res2 = svc.search_bytes(photos[222][0])
     assert res2["aggregation"] == "prototype"
