@@ -1,0 +1,204 @@
+{
+  "generatedAt": "2026-12-17T23:17:47+0300",
+  "model": "hf-hub:Marqo/marqo-ecommerce-embeddings-B",
+  "num_photos": 30,
+  "current": {
+    "counts": {
+      "exact_hit": 0,
+      "in_top": 0,
+      "correct_nf": 12,
+      "false_positive": 0,
+      "miss": 18
+    },
+    "total": 30,
+    "strict_acc": 0.4,
+    "top3_acc": 0.4
+  },
+  "best": {
+    "t_exact": 0.8,
+    "t_match": 0.6,
+    "margin": 0.0,
+    "counts": {
+      "exact_hit": 0,
+      "in_top": 2,
+      "correct_nf": 12,
+      "false_positive": 0,
+      "miss": 16
+    },
+    "total": 30,
+    "strict_acc": 0.4,
+    "top3_acc": 0.467
+  },
+  "rows": [
+    {
+      "file": "1110220327-1.webp",
+      "expected": 1110220327,
+      "in_base": true
+    },
+    {
+      "file": "1110220327-2.webp",
+      "expected": 1110220327,
+      "in_base": true
+    },
+    {
+      "file": "1110220327-3.webp",
+      "expected": 1110220327,
+      "in_base": true
+    },
+    {
+      "file": "1110220327-4.webp",
+      "expected": 1110220327,
+      "in_base": true
+    },
+    {
+      "file": "1110220327-5.webp",
+      "expected": 1110220327,
+      "in_base": true
+    },
+    {
+      "file": "1241395435-1.webp",
+      "expected": 1241395435,
+      "in_base": true
+    },
+    {
+      "file": "1241395435-2.webp",
+      "expected": 1241395435,
+      "in_base": true
+    },
+    {
+      "file": "1241395435-3.webp",
+      "expected": 1241395435,
+      "in_base": true
+    },
+    {
+      "file": "1244971273-1.webp",
+      "expected": 1244971273,
+      "in_base": true
+    },
+    {
+      "file": "1244971273-2.webp",
+      "expected": 1244971273,
+      "in_base": true
+    },
+    {
+      "file": "1264122955-1.webp",
+      "expected": 1264122955,
+      "in_base": true
+    },
+    {
+      "file": "1264122955-2.webp",
+      "expected": 1264122955,
+      "in_base": true
+    },
+    {
+      "file": "1264122955-3.webp",
+      "expected": 1264122955,
+      "in_base": true
+    },
+    {
+      "file": "1264122955-4.webp",
+      "expected": 1264122955,
+      "in_base": true
+    },
+    {
+      "file": "539062235-1.webp",
+      "expected": 539062235,
+      "in_base": true
+    },
+    {
+      "file": "539062235-2.webp",
+      "expected": 539062235,
+      "in_base": true
+    },
+    {
+      "file": "732913797-1.webp",
+      "expected": 732913797,
+      "in_base": false
+    },
+    {
+      "file": "732913797-2.webp",
+      "expected": 732913797,
+      "in_base": false
+    },
+    {
+      "file": "732913797-3.webp",
+      "expected": 732913797,
+      "in_base": false
+    },
+    {
+      "file": "773718050-1.webp",
+      "expected": 773718050,
+      "in_base": true
+    },
+    {
+      "file": "773718050-2.webp",
+      "expected": 773718050,
+      "in_base": true
+    },
+    {
+      "file": "785917242-1.webp",
+      "expected": 785917242,
+      "in_base": false
+    },
+    {
+      "file": "785917242-2.webp",
+      "expected": 785917242,
+      "in_base": false
+    },
+    {
+      "file": "785917242-3.webp",
+      "expected": 785917242,
+      "in_base": false
+    },
+    {
+      "file": "961350601-1.webp",
+      "expected": 961350601,
+      "in_base": false
+    },
+    {
+      "file": "961350601-2.webp",
+      "expected": 961350601,
+      "in_base": false
+    },
+    {
+      "file": "983103489-1.webp",
+      "expected": 983103489,
+      "in_base": false
+    },
+    {
+      "file": "983103489-2.webp",
+      "expected": 983103489,
+      "in_base": false
+    },
+    {
+      "file": "983103490-1.webp",
+      "expected": 983103490,
+      "in_base": false
+    },
+    {
+      "file": "983103490-2.webp",
+      "expected": 983103490,
+      "in_base": false
+    }
+  ],
+  "problems": [
+    "1110220327-1.webp: miss (ожидал 1110220327) | вердикт not_found | топ: —",
+    "1110220327-2.webp: miss (ожидал 1110220327) | вердикт not_found | топ: —",
+    "1110220327-3.webp: miss (ожидал 1110220327) | вердикт not_found | топ: —",
+    "1110220327-4.webp: miss (ожидал 1110220327) | вердикт not_found | топ: —",
+    "1110220327-5.webp: miss (ожидал 1110220327) | вердикт not_found | топ: —",
+    "1241395435-1.webp: miss (ожидал 1241395435) | вердикт not_found | топ: —",
+    "1241395435-2.webp: miss (ожидал 1241395435) | вердикт not_found | топ: —",
+    "1241395435-3.webp: miss (ожидал 1241395435) | вердикт not_found | топ: —",
+    "1244971273-1.webp: miss (ожидал 1244971273) | вердикт not_found | топ: —",
+    "1244971273-2.webp: miss (ожидал 1244971273) | вердикт not_found | топ: —",
+    "1264122955-1.webp: miss (ожидал 1264122955) | вердикт not_found | топ: —",
+    "1264122955-2.webp: miss (ожидал 1264122955) | вердикт not_found | топ: —",
+    "1264122955-3.webp: miss (ожидал 1264122955) | вердикт not_found | топ: —",
+    "1264122955-4.webp: miss (ожидал 1264122955) | вердикт not_found | топ: —",
+    "539062235-1.webp: miss (ожидал 539062235) | вердикт not_found | топ: —",
+    "539062235-2.webp: miss (ожидал 539062235) | вердикт not_found | топ: —",
+    "773718050-1.webp: miss (ожидал 773718050) | вердикт not_found | топ: —",
+    "773718050-2.webp: miss (ожидал 773718050) | вердикт not_found | топ: —"
+  ]
+}

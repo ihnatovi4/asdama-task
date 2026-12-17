@@ -73,6 +73,22 @@ def cmd_serve(args, cfg):
     return 0
 
 
+def cmd_evaluate(args, cfg):
+    from . import evaluate
+    svc = SearchService(cfg, stub=args.stub, data_dir=args.data_dir)
+    svc.load_index()
+    if svc.stale():
+        print("ВНИМАНИЕ: индекс устарел — результаты eval для текущих параметров модели")
+    eval_dir = args.eval_dir
+    report = evaluate.run(svc, eval_dir, with_grid=not args.no_grid)
+    if report and args.out:
+        import json as _json
+        with open(args.out, "w", encoding="utf-8") as f:
+            _json.dump(report, f, ensure_ascii=False, indent=2)
+        print("Отчёт: %s" % args.out)
+    return 0
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="app", description="Поиск игрушки по фото в базе ASDAMA")
     ap.add_argument("--config", default=None, help="путь к config.yaml")
@@ -90,9 +106,16 @@ def main(argv=None):
     p_serve = sub.add_parser("serve", help="веб-интерфейс (FastAPI)")
     p_serve.add_argument("--stub", action="store_true", help="stub-эмбеддер")
 
+    p_eval = sub.add_parser("evaluate", help="оценка качества и подбор порогов на живых фото")
+    p_eval.add_argument("--eval-dir", default="eval/photos", help="каталог живых фото (<артикул>-<N>.jpg)")
+    p_eval.add_argument("--data-dir", default=None, help="каталог данных (по умолчанию data/)")
+    p_eval.add_argument("--no-grid", action="store_true", help="без перебора порогов")
+    p_eval.add_argument("--out", default=None, help="сохранить JSON-отчёт (напр. eval/report.json)")
+    p_eval.add_argument("--stub", action="store_true", help="stub-эмбеддер")
+
     args = ap.parse_args(argv)
     cfg = load_config(args.config)
-    return {"index": cmd_index, "search": cmd_search, "serve": cmd_serve}[args.cmd](args, cfg)
+    return {"index": cmd_index, "search": cmd_search, "serve": cmd_serve, "evaluate": cmd_evaluate}[args.cmd](args, cfg)
 
 
 if __name__ == "__main__":
