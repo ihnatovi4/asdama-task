@@ -1,0 +1,52 @@
+{
+  "schema": "asdama-catalog",
+  "version": 1,
+  "builtAt": "2026-12-17T00:00:00+0300",
+  "sourceDumps": [],
+  "products": [
+    {
+      "id": 111,
+      "name": "Игрушка дверс роблокс (пример)",
+      "brand": "ASDAMA 3D",
+      "wb_url": "https://www.wildberries.ru/catalog/111/detail.aspx",
+      "photos": [
+        {
+          "i": 1,
+          "file": "photos/111_big_1.png",
+          "url": "",
+          "bytes": 302,
+          "sha256": "2760eb95848454dcf5a0d1c82ee0d9357b63b0572ddc86bfcbe382322ba2abcc"
+        },
+        {
+          "i": 2,
+          "file": "photos/111_big_2.png",
+          "url": "",
+          "bytes": 302,
+          "sha256": "f08e0f2ec34f09e5199d79a5b2cb74def5aecf44c36710102291e9878f97b6f1"
+        }
+      ]
+    },
+    {
+      "id": 222,
+      "name": "Игрушка котик подвижный (пример)",
+      "brand": "ASDAMA 3D",
+      "wb_url": "https://www.wildberries.ru/catalog/222/detail.aspx",
+      "photos": [
+        {
+          "i": 1,
+          "file": "photos/222_big_1.png",
+          "url": "",
+          "bytes": 303,
+          "sha256": "e8a0961a7741548555a84a6dcccf762ddf6d367024aa138b6704ae9c6baeebd3"
+        },
+        {
+          "i": 2,
+          "file": "photos/222_big_2.png",
+          "url": "",
+          "bytes": 303,
+          "sha256": "43c1d8de9b8283bd4e22b5db84dc96c31f848b8af94944978f040272609bdbb0"
+        }
+      ]
+    }
+  ]
+}
