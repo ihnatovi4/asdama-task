@@ -1,0 +1,99 @@
+"""CLI по ТЗ: python -m app index|search|serve (обязателен независимо от веба).
+CLI и веб показывают одну и ту же информацию (D4): стадии, вердикт, уверенность.
+"""
+import argparse
+import sys
+import time
+
+from .config import load_config
+from .service import SearchService
+
+
+def _fmt_score(s):
+    return "%5.1f%%" % (s * 100)
+
+
+def cmd_index(args, cfg):
+    svc = SearchService(cfg, stub=args.stub, data_dir=args.data_dir)
+    t0 = time.time()
+    last_line = [None]
+
+    def progress(done, total, label):
+        if total == 0:
+            return
+        elapsed = time.time() - t0
+        eta = (elapsed / done) * (total - done) if done else 0
+        line = "индексация: %d/%d (ETA %.0f c) — %s" % (done, total, eta, label)
+        if last_line[0] != line:
+            last_line[0] = line
+            print("\r" + line + " " * 8, end="", flush=True)
+
+    meta = svc.build_index(progress=progress)
+    print()
+    garbage = meta.get("garbage", {})
+    print("Готово за %.0f c: товаров %s, фото в индексе %s (dim %s, модель %s)" % (
+        time.time() - t0, meta["num_products"], meta["num_photos"], meta["dim"], meta["model"]))
+    if garbage.get("excluded"):
+        print("Фильтр мусора: исключено %d фото (%s)" % (
+            len(garbage["excluded"]),
+            ", ".join("%s: %d" % (r, sum(1 for x in garbage["excluded"] if x["reason"] == r))
+                      for r in sorted({x["reason"] for x in garbage["excluded"]}))))
+    if garbage.get("suspicious"):
+        print("Подозрительных (не исключены): %d" % len(garbage["suspicious"]))
+    return 0
+
+
+def cmd_search(args, cfg):
+    with open(args.photo, "rb") as f:
+        data = f.read()
+    svc = SearchService(cfg, stub=args.stub, data_dir=args.data_dir)
+    svc.load_index()
+    if svc.stale():
+        print("ВНИМАНИЕ: индекс устарел (изменились модель/предобработка) — пересоберите: python -m app index")
+    res = svc.search_bytes(data)
+
+    print("Стадии: " + " → ".join("%s %sms" % (s["stage"], s["ms"]) for s in res["stages"]))
+    print("Сравнено с %d товарами (%d фото) за %sms" % (
+        res["compared"]["products"], res["compared"]["rows"], res["compared"]["ms"]))
+    print()
+    print("ВЕРДИКТ: " + res["verdict_text"])
+    if res["verdict"] == "not_found":
+        print("Лучшее сходство: %s (ниже порога)" % _fmt_score(res["best_score"]))
+    for it in res["items"]:
+        print("- %s" % it["name"])
+        print("  артикул %s | сходство %s | совпало с фото №%s" % (
+            it["product_id"], _fmt_score(it["score"]), it["matched_photo_i"]))
+        print("  %s" % it["wb_url"])
+    return 0
+
+
+def cmd_serve(args, cfg):
+    from .web import run
+    run(cfg, stub=args.stub)
+    return 0
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(prog="app", description="Поиск игрушки по фото в базе ASDAMA")
+    ap.add_argument("--config", default=None, help="путь к config.yaml")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+
+    p_index = sub.add_parser("index", help="построить индекс по data/catalog.json")
+    p_index.add_argument("--data-dir", default=None, help="каталог данных (по умолчанию data/)")
+    p_index.add_argument("--stub", action="store_true", help="детерминированная заглушка вместо нейросети (для тестов)")
+
+    p_search = sub.add_parser("search", help="поиск по фото")
+    p_search.add_argument("photo", help="путь к фото запроса")
+    p_search.add_argument("--data-dir", default=None, help="каталог данных (по умолчанию data/)")
+    p_search.add_argument("--stub", action="store_true", help="stub-эмбеддер (должен совпадать с тем, чем строился индекс)")
+
+    p_serve = sub.add_parser("serve", help="веб-интерфейс (FastAPI)")
+    p_serve.add_argument("--stub", action="store_true", help="stub-эмбеддер")
+
+    args = ap.parse_args(argv)
+    cfg = load_config(args.config)
+    return {"index": cmd_index, "search": cmd_search, "serve": cmd_serve}[args.cmd](args, cfg)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

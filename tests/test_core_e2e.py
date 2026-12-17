@@ -1,0 +1,177 @@
+# -*- coding: utf-8 -*-
+"""End-to-end тесты ядра со stub-эмбеддером (детерминированный, без нейросети):
+построение индекса, инкрементальный кэш, поиск, три исхода, устаревание индекса.
+"""
+import io
+import json
+import os
+
+import numpy as np
+from PIL import Image
+
+from app.config import load_config
+from app.service import SearchService
+
+
+def make_photo(color, w=60, h=80):
+    buf = io.BytesIO()
+    Image.new("RGB", (w, h), color).save(buf, format="PNG")
+    return buf.getvalue()
+
+
+def write_config(tmp_path, **decision):
+    cfg = {
+        "server": {"port": 8765},
+        "decision": {"t_exact": 0.90, "t_match": 0.75, "margin": 0.02, "top_k": 3, **decision},
+        "preprocess": {"input_size": 224, "rembg": False},
+        "model": {"name": "stub"},
+        "collect": {},
+    }
+    p = tmp_path / "config.yaml"
+    import yaml
+    p.write_text(yaml.safe_dump(cfg, allow_unicode=True), encoding="utf-8")
+    return str(p)
+
+
+def setup_catalog(tmp_path):
+    """Мини-база: 2 товара по 2 фото (разные цвета). Возвращает data_dir и фото-байты."""
+    import hashlib
+    data = tmp_path / "data"
+    photos = {}
+    catalog_products = []
+    for pid, color1, color2 in [(111, (200, 30, 30), (30, 30, 200)), (222, (30, 160, 60), (160, 160, 30))]:
+        photos[pid] = []
+        photo_entries = []
+        for i, color in enumerate([color1, color2], start=1):
+            b = make_photo(color)
+            photos[pid].append(b)
+            d = data / "photos" / str(pid)
+            d.mkdir(parents=True, exist_ok=True)
+            f = d / ("big_%d.png" % i)
+            f.write_bytes(b)
+            photo_entries.append({"i": i, "file": "photos/%d/big_%d.png" % (pid, i),
+                                  "url": "cdn", "bytes": len(b), "sha256": hashlib.sha256(b).hexdigest()})
+        catalog_products.append({
+            "id": pid, "name": "Игрушка %d" % pid, "brand": "ASDAMA 3D",
+            "wb_url": "https://www.wildberries.ru/catalog/%d/detail.aspx" % pid,
+            "photos": photo_entries,
+        })
+    catalog = {"schema": "asdama-catalog", "version": 1, "builtAt": "2026-12-17T00:00:00",
+               "sourceDumps": ["test"], "products": catalog_products}
+    (data / "catalog.json").write_text(json.dumps(catalog, ensure_ascii=False), encoding="utf-8")
+    cfg_path = write_config(tmp_path)
+    return str(data), cfg_path, photos
+
+
+def test_full_pipeline_exact_not_found_and_index(tmp_path):
+    data_dir, cfg_path, photos = setup_catalog(tmp_path)
+    cfg = load_config(cfg_path)
+    svc = SearchService(cfg, stub=True, data_dir=data_dir)
+
+    svc.build_index()
+    assert svc.ready()
+    assert svc.meta["num_products"] == 2
+    assert svc.meta["num_photos"] == 4
+    assert svc.meta["model"] == "stub"
+    assert os.path.exists(os.path.join(data_dir, "index", "embeddings.npy"))
+
+    # 1) запрос тем же байтом, что фото товара 222 → точное совпадение
+    res = svc.search_bytes(photos[222][0])
+    assert res["verdict"] == "exact"
+    assert res["items"][0]["product_id"] == 222
+    assert res["items"][0]["name"] == "Игрушка 222"  # название из каталога
+    assert res["items"][0]["matched_photo_i"] == 1
+    assert res["items"][0]["wb_url"].endswith("222/detail.aspx")
+    assert res["prepared_query"].startswith("data:image/")
+    assert any(s["stage"] == "сравнение" for s in res["stages"])
+
+    # 2) постороннее фото → не найдено
+    alien = make_photo((5, 5, 5))
+    res2 = svc.search_bytes(alien)
+    assert res2["verdict"] == "not_found"
+    assert res2["items"] == []
+
+    # 3) prepared-фото карточки выдаётся по запросу
+    uri = svc.product_prepared_uri(222, 2)
+    assert uri.startswith("data:image/")
+
+
+def test_incremental_cache(tmp_path):
+    data_dir, cfg_path, photos = setup_catalog(tmp_path)
+    cfg = load_config(cfg_path)
+    svc = SearchService(cfg, stub=True, data_dir=data_dir)
+    svc.build_index()
+
+    cache_dir = os.path.join(data_dir, "cache", "embeddings")
+    cached = os.listdir(cache_dir)
+    assert len(cached) == 4  # все фото закэшированы
+
+    # добавляем третье фото товару 111
+    b = make_photo((120, 60, 200))
+    (tmp_path / "data" / "photos" / "111" / "big_3.png").write_bytes(b)
+    cat = json.loads((tmp_path / "data" / "catalog.json").read_text(encoding="utf-8"))
+    for p in cat["products"]:
+        if p["id"] == 111:
+            p["photos"].append({"i": 3, "file": "photos/111/big_3.png", "url": "cdn",
+                                "bytes": len(b), "sha256": __import__("hashlib").sha256(b).hexdigest()})
+    (tmp_path / "data" / "catalog.json").write_text(json.dumps(cat, ensure_ascii=False), encoding="utf-8")
+
+    calls = []
+    svc2 = SearchService(cfg, stub=True, data_dir=data_dir)
+    svc2.build_index(progress=lambda d, t, l: calls.append((d, t)))
+    assert len(os.listdir(cache_dir)) == 5  # +1 новый файл
+    assert calls[-1] == (5, 5)
+    assert svc2.meta["num_photos"] == 5
+
+    # новое фото ищется сразу после инкрементальной сборки
+    res = svc2.search_bytes(b)
+    assert res["verdict"] == "exact" and res["items"][0]["product_id"] == 111
+
+
+def test_stale_on_preprocess_change(tmp_path):
+    data_dir, cfg_path, photos = setup_catalog(tmp_path)
+    cfg = load_config(cfg_path)
+    svc = SearchService(cfg, stub=True, data_dir=data_dir)
+    svc.build_index()
+    assert not svc.stale()
+
+    # параметр предобработки изменился → индекс устарел
+    svc.cfg = load_config(cfg_path)
+    svc.cfg["preprocess"]["rembg"] = True
+    assert svc.stale()
+
+    # пороги decision на индекс не влияют
+    svc.cfg = load_config(cfg_path)
+    svc.cfg["decision"]["t_match"] = 0.5
+    assert not svc.stale()
+
+
+def test_template_excluded_from_index(tmp_path):
+    """Одно и то же фото у ≥3 товаров (шаблон продавца) — не попадает в индекс."""
+    data_dir, cfg_path, photos = setup_catalog(tmp_path)
+    # шаблон: одинаковые байты у 3 товаров
+    tpl = make_photo((250, 250, 0))
+    cat = json.loads((tmp_path / "data" / "catalog.json").read_text(encoding="utf-8"))
+    for pid in (111, 222):
+        pass
+    tpl_path = tmp_path / "data" / "photos" / "tpl.png"
+    tpl_path.write_bytes(tpl)
+    sha = __import__("hashlib").sha256(tpl).hexdigest()
+    for p in cat["products"]:
+        p["photos"].append({"i": 9, "file": "photos/tpl.png", "url": "cdn", "bytes": len(tpl), "sha256": sha})
+    third = {"id": 333, "name": "Игрушка 333", "brand": "ASDAMA 3D", "wb_url": "x",
+             "photos": [{"i": 1, "file": "photos/tpl.png", "url": "cdn", "bytes": len(tpl), "sha256": sha}]}
+    cat["products"].append(third)
+    (tmp_path / "data" / "catalog.json").write_text(json.dumps(cat, ensure_ascii=False), encoding="utf-8")
+
+    cfg = load_config(cfg_path)
+    svc = SearchService(cfg, stub=True, data_dir=data_dir)
+    svc.build_index()
+    # шаблонные фото исключены: у товаров 111/222 осталось по 2, у 333 — 0
+    assert svc.meta["num_photos"] == 4
+    assert len(svc.meta["garbage"]["excluded"]) == 3
+    reasons = {x["reason"] for x in svc.meta["garbage"]["excluded"]}
+    assert "template" in reasons
+    # шаблон не даёт ложной находки (D16): запрос шаблона → не найдено
+    res = svc.search_bytes(tpl)
+    assert res["verdict"] == "not_found"
