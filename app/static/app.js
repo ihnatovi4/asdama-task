@@ -168,7 +168,14 @@ async function doSearch(files) {
       $('stages').textContent = res.stages.map((s) => s.stage + ' ' + s.ms + ' мс').join(' → ');
     }
     prepRow.innerHTML = '';
-    (res.prepared_query_all || []).forEach((uri) => {
+    const views = res.prepared_query_all || [];
+    if (views.length > 1) {
+      const tag = document.createElement('span');
+      tag.className = 'meta';
+      tag.textContent = 'вью: ' + views.length + (res.tta ? ' (TTA)' : '');
+      prepRow.appendChild(tag);
+    }
+    views.forEach((uri) => {
       const img = document.createElement('img');
       img.src = uri;
       img.alt = 'подготовленное';
