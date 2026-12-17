@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ASDAMA — поиск игрушки по фото</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <div>
+      <h1>ASDAMA · поиск по фото</h1>
+      <div class="sub">Прототип: тестовая база карточек с Wildberries</div>
+    </div>
+    <div id="stats" class="stats">загрузка…</div>
+  </header>
+
+  <main>
+    <section id="uploadZone" class="card">
+      <div id="dropzone">
+        <input type="file" id="fileInput" accept="image/*" hidden>
+        <div class="dz-icon">📷</div>
+        <div class="dz-text"><b>Перетащите фото игрушки</b> или нажмите, чтобы выбрать</div>
+        <div class="dz-hint">Живое фото из отзыва — другой фон, ракурс, свет: так и надо</div>
+      </div>
+      <div id="progress" class="progress" hidden>
+        <div class="spinner"></div>
+        <span id="timer">0.0 c</span>
+        <span class="progress-text">обработка запроса…</span>
+      </div>
+    </section>
+
+    <section id="stages" class="stages" hidden></section>
+    <section id="verdict" class="verdict" hidden></section>
+    <section id="results"></section>
+  </main>
+
+  <footer>
+    Название товара берётся из каталога WB · фото отзывов в базу не добавляются
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

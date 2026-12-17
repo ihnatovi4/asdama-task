@@ -1,0 +1,17 @@
+# Зависимости прототипа ASDAMA-search (Python 3.12; без brew — README)
+numpy>=1.26
+pillow>=10.0
+pyyaml>=6.0
+fastapi>=0.110
+uvicorn>=0.29
+python-multipart>=0.0.9
+
+# Тесты
+pytest>=8.0
+httpx>=0.27  # TestClient для API-тестов
+
+# Опционально — реальный эмбеддер (см. README, раздел «Модель»):
+#   torch (версия пинится после проверки установки, D5/D20) + open_clip-torch
+#   или timm для DINOv2. Без них работают CLI/веб со stub-эмбеддером (--stub).
+# Опционально — удаление фона (preprocess.rembg=true):
+#   rembg[cpu]

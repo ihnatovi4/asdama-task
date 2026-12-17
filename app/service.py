@@ -113,6 +113,7 @@ class SearchService:
                 "score": round(it["score"], 4),
                 "confidence_pct": round(it["score"] * 100, 1),
                 "matched_photo_i": it["matched_photo_i"],
+                "file": it.get("file"),
                 "photos": product.get("photos", []),
             })
 
