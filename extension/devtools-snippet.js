@@ -24,7 +24,13 @@
   }
 
   function shouldCapture(url) {
-    return CAPTURE_HOSTS.test(urlToString(url));
+    const u = urlToString(url);
+    if (!u) return false;
+    // Относительный URL: наши скрипты живут только на страницах WB,
+    // а фронтенд вызывает fetch('/__internal/...') без хоста (факт отладки:
+    // абсолютные пути в HAR резолвятся, в момент вызова — нет).
+    if (u.startsWith('/')) return true;
+    return CAPTURE_HOSTS.test(u);
   }
 
   // Устойчивая к смене версий API проверка: объект с массивом products,

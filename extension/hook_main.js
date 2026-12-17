@@ -10,8 +10,12 @@
   window.addEventListener('message', (e) => {
     if (e.source !== window) return;
     const d = e.data;
-    if (d && d.source === 'wb-collect-bridge' && typeof d.filterMode === 'string') {
-      filterMode = d.filterMode;
+    if (d && d.source === 'wb-collect-bridge') {
+      if (typeof d.filterMode === 'string') filterMode = d.filterMode;
+      if (d.ping) {
+        // diagnostics D31: доказать мосту, что хук в MAIN world установлен
+        window.postMessage({ source: 'wb-collect-hook', pong: true, hookInstalled: true }, '*');
+      }
     }
   });
 

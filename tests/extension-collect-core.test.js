@@ -6,12 +6,16 @@ const WBCollect = require('../extension/collect_core.js');
 
 const product = (id, name = 'Игрушка', extra = {}) => ({ id, name, brand: 'ASDAMA 3D', ...extra });
 
-test('shouldCapture: catalog.wb.ru, card.wb.ru и реальные __internal эндпоинты WB', () => {
+test('shouldCapture: catalog.wb.ru, card.wb.ru, __internal и ОТНОСИТЕЛЬНЫЕ url', () => {
   assert.equal(WBCollect.shouldCapture('https://catalog.wb.ru/catalog/zdorove/v2/tags/asdama?appType=1'), true);
   assert.equal(WBCollect.shouldCapture('https://card.wb.ru/cards/v2/detail?nm=1215798991'), true);
   // факт с HAR-дампа 2026-12-17: поиск/каталог грузятся с домена страницы
   assert.equal(WBCollect.shouldCapture('https://www.wildberries.ru/__internal/u-search/exactmatch/ru/common/v18/search?query=асдама'), true);
   assert.equal(WBCollect.shouldCapture('https://www.wildberries.ru/__internal/catalog/menu/v12/api?id=131289'), true);
+  // факт отладки 2026-12-18: страница вызывает fetch('/__internal/...') БЕЗ хоста —
+  // наши скрипты живут только на WB, относительный путь это тот же origin
+  assert.equal(WBCollect.shouldCapture('/__internal/u-search/exactmatch/ru/common/v18/search?query=асдама'), true);
+  assert.equal(WBCollect.shouldCapture('//www.wildberries.ru/__internal/x'), true);
   assert.equal(WBCollect.shouldCapture('https://search.wb.ru/exactmatch/ru/common/v5/search?query=x'), false);
   assert.equal(WBCollect.shouldCapture('https://mns-basket-cdn-02.geobasket.net/vol12157/x/1.webp'), false);
   assert.equal(WBCollect.shouldCapture('https://a.wb.ru/metrics?x=1'), false);

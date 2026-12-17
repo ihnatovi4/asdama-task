@@ -73,6 +73,15 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           sendResponse({ ok: true, aliveCount: Object.keys(tabs).length });
           break;
         }
+        case 'wb-hook-pong': {
+          // хук MAIN world подтвердил установку на этой вкладке (D31)
+          const st = await chrome.storage.local.get('aliveTabs');
+          const tabs = st.aliveTabs || {};
+          if (sender.tab) tabs[sender.tab.id] = Date.now();
+          await chrome.storage.local.set({ aliveTabs: tabs, hookPong: Date.now() });
+          sendResponse({ ok: true });
+          break;
+        }
         case 'wb-products': {
           const r = await addProducts(msg.items);
           const url = sender && sender.tab ? sender.tab.url : null;
@@ -82,7 +91,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         }
         case 'wb-get-state': {
           const cfg = await getConfig();
-          const st2 = await chrome.storage.local.get('aliveTabs');
+          const st2 = await chrome.storage.local.get(['aliveTabs', 'hookPong']);
           sendResponse({
             ok: true,
             count: Object.keys(cfg.products).length,
@@ -91,6 +100,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
             lastPageUrl: cfg.lastPageUrl,
             lastCaptureTs: cfg.lastCaptureTs,
             aliveTabs: Object.keys(st2.aliveTabs || {}).length,
+            hookPong: st2.hookPong || null,
           });
           break;
         }

@@ -12,18 +12,23 @@
     chrome.runtime.sendMessage({ type: 'wb-alive' });
   } catch (e) {}
 
-  // Стартовая конфигурация из service worker → в MAIN world.
+  // Стартовая конфигурация из service worker → в MAIN world + пинг хука.
   try {
     chrome.runtime.sendMessage({ type: 'wb-get-state' }, (state) => {
       if (chrome.runtime.lastError || !state) return;
-      window.postMessage({ source: 'wb-collect-bridge', filterMode: state.filterMode }, '*');
+      window.postMessage({ source: 'wb-collect-bridge', filterMode: state.filterMode, ping: true }, '*');
     });
   } catch (e) {}
 
   window.addEventListener('message', (e) => {
     if (e.source !== window) return;
     const d = e.data;
-    if (!d || d.source !== 'wb-collect-hook' || !Array.isArray(d.items)) return;
+    if (!d || d.source !== 'wb-collect-hook') return;
+    if (d.pong && d.hookInstalled) {
+      try { chrome.runtime.sendMessage({ type: 'wb-hook-pong' }); } catch (err) {}
+      return;
+    }
+    if (!Array.isArray(d.items)) return;
     try {
       chrome.runtime.sendMessage({ type: 'wb-products', items: d.items });
     } catch (err) {}

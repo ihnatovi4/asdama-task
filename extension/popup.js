@@ -17,10 +17,13 @@ async function refresh() {
   if (!state || !state.ok) return setStatus('нет связи с background', 'err');
   document.getElementById('count').textContent = String(state.count);
   const hook = document.getElementById('hookStatus');
-  if ((state.aliveTabs || 0) > 0) {
-    hook.textContent = 'перехват активен (' + state.aliveTabs + ' вкл. WB) — листайте каталог';
+  const alive = (state.aliveTabs || 0) > 0;
+  if (alive && state.hookPong) {
+    hook.textContent = '✓ перехват активен — листайте каталог, счётчик вырастет';
+  } else if (alive) {
+    hook.textContent = '⚠ мост жив, но хук не отвечает — перезагрузите страницу (F5)';
   } else {
-    hook.textContent = 'перехват НЕ активен: обновите расширение (↻) и страницу каталога (F5)';
+    hook.textContent = '✗ перехват НЕ активен: обновите расширение (↻) и страницу (F5)';
   }
   document.getElementById('lastPage').textContent = state.lastPageUrl || 'страница ещё не открыта';
   document.getElementById('lastCapture').textContent = 'последний ответ: ' + fmtTs(state.lastCaptureTs);
