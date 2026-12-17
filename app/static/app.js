@@ -99,6 +99,12 @@ async function doSearch(file) {
   $('stages').textContent = '';
   $('verdict').hidden = true;
   $('results').innerHTML = '';
+  // блок «ваш запрос»: исходное фото сразу, подготовленное — после ответа конвейера (D7)
+  const qp = $('queryPreview');
+  qp.hidden = false;
+  $('qOrig').src = URL.createObjectURL(file);
+  $('qPrep').removeAttribute('src');
+  $('qPrep').classList.add('pending');
   const t0 = performance.now();
   searchTimer = setInterval(() => {
     $('timer').textContent = ((performance.now() - t0) / 1000).toFixed(1) + ' c';
@@ -125,7 +131,12 @@ async function doSearch(file) {
         if (!chunk.startsWith('data: ')) continue;
         const ev = JSON.parse(chunk.slice(6));
         if (ev.type === 'stage') renderStage(ev);
-        else if (ev.type === 'result') { renderVerdict(ev.result); renderResults(ev.result); }
+        else if (ev.type === 'result') {
+          $('qPrep').src = ev.result.prepared_query;
+          $('qPrep').classList.remove('pending');
+          renderVerdict(ev.result);
+          renderResults(ev.result);
+        }
       }
     }
   } catch (e) {

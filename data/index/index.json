@@ -1,13 +1,13 @@
 {
   "schema": "asdama-index",
   "version": 1,
-  "builtAt": "2026-12-18T00:54:14+0300",
+  "builtAt": "2026-12-18T01:00:25+0300",
   "model": "hf-hub:Marqo/marqo-ecommerce-embeddings-B",
   "pipeline_hash": "702939129b1ea0da",
   "dim": 768,
   "num_products": 200,
   "num_photos": 579,
-  "catalog_builtAt": "2026-12-18T00:49:24+0300",
+  "catalog_builtAt": "2026-12-18T01:00:24+0300",
   "items": [
     {
       "product_id": 397128462,
