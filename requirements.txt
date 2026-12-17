@@ -1,5 +1,6 @@
 # Зависимости прототипа ASDAMA-search (Python 3.12; без brew — README)
-numpy>=1.26
+# numpy <2: torch 2.2.2 (последний для Intel Mac, D27) скомпилирован под NumPy 1.x
+numpy>=1.26,<2
 pillow>=10.0
 pyyaml>=6.0
 fastapi>=0.110

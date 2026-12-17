@@ -13,13 +13,16 @@
 
 ## Установка (чистая macOS, без brew)
 
-1. **Python 3.12** — скачать установщик «macOS 64-bit universal2» с <https://www.python.org/downloads/> и установить (установщик сам предлагает «Install Certificates» / «Update Shell Profile» — можно согласиться). Проверка: `python3.12 --version`.
+1. **Python 3.12** — важный нюанс: нужна именно ветка 3.12 (см. «Модель»: torch для Intel Mac — только 2.2.2, он поддерживает максимум Python 3.12; ставить 3.13+ нельзя). На python.org latest — 3.15.x, а у ветки 3.12 бинарные установщики прекращены после **3.12.10**. Два пути:
+   - **Установщик (основной путь README)**: <https://www.python.org/downloads/release/python-31210/> → «macOS 64-bit universal2 installer» → установить. Проверка: `python3.12 --version`.
+   - **Без прав администратора (uv)**: `curl -LsSf https://astral.sh/uv/install.sh | sh` затем `uv python install 3.12` — uv скачает переносимый CPython 3.12 (проверено: устанавливается в домашний каталог, sudo не нужен).
 2. **Виртуальное окружение и зависимости** — в корне репозитория:
    ```bash
-   python3.12 -m venv .venv
+   python3.12 -m venv .venv      # или: uv venv --python 3.12 .venv
    source .venv/bin/activate
    pip install -r requirements.txt
    ```
+   Для реальной модели дополнительно: `pip install torch==2.2.2 open_clip-torch` (в requirements перечислены как опциональные).
 3. **Проверка установки** (быстрый прогон без нейросети, на детерминированной заглушке):
    ```bash
    python -m pytest tests/ -q
@@ -81,12 +84,12 @@ python3 scripts/build_db.py          # берёт data/raw/*.json
 
 Финальный выбор фиксируется по мини-бенчмарку на eval-наборе живых фото (точность трёх исходов). Модель меняется одной строкой в `config.yaml` (`model.name`) + пересборкой индекса.
 
-Установка реальной модели (после eval; сейчас в requirements закомментировано):
+Установка реальной модели (проверено на целевой машине 2026-12-17):
 ```bash
-pip install torch open_clip-torch   # версии пинятся после проверки на целевой машине
-python -m app index                 # без --stub — скачает веса с Hugging Face и построит индекс
+pip install torch==2.2.2 open_clip-torch
+python -m app index                 # без --stub — скачает веса Marqo-B с Hugging Face (~800 МБ) и построит индекс
 ```
-Ограничения и запасные пути: без torch работает `--stub`; для старых систем без 3.12 — Python 3.9 + `torch==2.2.2` (колёса macOS x86_64 существуют; связка проверяется реальной установкой перед сдачей).
+Ограничения и запасные пути: без torch работает `--stub`; **для Intel Mac torch старше/новее 2.2.2 не имеет колёс** (последняя версия с macosx x86_64 — 2.2.2, Python 3.8–3.12 — проверено по PyPI, D27), поэтому Python 3.13+ на целевой машине использовать нельзя.
 
 ## Ежедневная эксплуатация
 

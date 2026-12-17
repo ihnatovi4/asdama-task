@@ -17,6 +17,11 @@
 - Скиллы: **portman** (порты для dev-сервера, D19), **browser-use:control-browser / web-gui-tester** (автоматическая GUI-проверка веб-интерфейса до демо), context-audit.
 - Bash/curl — проверки CDN WB; pytest (в venv) + `node:test` — тесты; Playwright — опционально в venv (экспериментальный канал сбора, не ставить до надобности).
 
+## Python на машине (обновлено 2026-12-17, поздняя ночь)
+- **Рабочий Python 3.12.16 установлен через uv** (`~/.local/bin/uv`, standalone-сборка cpython-3.12.16-macos-x86_64, sudo не нужен); проектный venv — `.venv/` в корне (python 3.12.16 + requirements + torch==2.2.2 + open_clip-torch 3.3.0 + numpy 1.26.4 — **numpy обязательно <2**, torch 2.2.2 собран под NumPy 1.x).
+- Старый dev-venv на 3.9 — `work/devvenv` (осуждается; оставлен до полной проверки .venv).
+- Скачан и проверен (MD5) установщик `python-3.12.10-macos11.pkg` (`work/python312/`) — системная установка одной командой по желанию пользователя: `sudo installer -pkg ... -target /` (pkgutil-извлечение без sudo не взлетело: у фреймворка захардкоженный путь `/Library/Frameworks`, а `/Library/Frameworks` — только root).
+
 ## Wildberries (наблюдения от 2026-12-17)
 - Прямой curl страницы каталога `wildberries.ru/catalog/zdorove/ozdorovlenie/tags/asdama`: **HTTP 498** (антибот).
 - Search API (`search.wb.ru/exactmatch/...`): пустой ответ «голым» запросом, **403 с браузерным UA** из Python.
