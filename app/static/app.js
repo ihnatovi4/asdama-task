@@ -221,6 +221,10 @@ async function refreshIndexTab() {
   const st = await (await fetch('/api/index/status')).json();
   const s = st.stats || {};
   const el = $('indexStats');
+  // адрес приёма расширения = origin этой страницы + /ingest (совпадает с тем,
+  // что сервер печатает при старте; копится кнопкой «Копировать»)
+  const ingestUrl = location.origin + '/ingest';
+  $('ingestAddr').textContent = ingestUrl;
   if (s.indexed) {
     const model = String(s.model || '').replace('hf-hub:Marqo/', 'Marqo/');
     el.innerHTML = 'в индексе: <b>' + s.num_products + '</b> товаров · <b>' + s.num_photos + '</b> фото · dim ' +
@@ -276,6 +280,22 @@ $('reindexBtn').addEventListener('click', async () => {
   if (!r.ok) { $('indexError').textContent = r.error || 'не удалось запустить'; $('indexError').hidden = false; return; }
   $('garbageReport').textContent = 'индексация выполняется…';
   refreshIndexTab();
+});
+
+$('copyIngest').addEventListener('click', async () => {
+  const url = $('ingestAddr').textContent;
+  try {
+    await navigator.clipboard.writeText(url);
+    $('ingestSaved').textContent = 'адрес скопирован: ' + url;
+  } catch (e) {
+    // clipboard может быть недоступен без https — выделение как fallback
+    const range = document.createRange();
+    range.selectNodeContents($('ingestAddr'));
+    const sel = getSelection();
+    sel.removeAllRanges();
+    sel.addRange(range);
+    $('ingestSaved').textContent = 'адрес выделен — скопируйте Ctrl/Cmd+C';
+  }
 });
 
 setupUpload();

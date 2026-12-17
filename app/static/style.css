@@ -114,3 +114,6 @@ main { margin-top: 0; }
 .thumb img { width: 110px; height: 140px; object-fit: cover; border-radius: 6px; border: 1px solid var(--border); display: block; }
 .thumb figcaption { font-size: 10px; color: var(--muted); margin-top: 3px; line-height: 1.3; }
 .stages .stages-line { color: var(--muted); }
+.ingest-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 6px 0; font-size: 13px; color: var(--muted); }
+.ingest-row code { background: var(--accent-soft); color: var(--text); padding: 6px 10px; border-radius: 6px; font-size: 13px; font-family: ui-monospace, monospace; }
+button.mini { padding: 5px 12px; border: 1px solid var(--accent); border-radius: 6px; background: #fff; color: var(--accent); font-weight: 600; font-size: 12px; cursor: pointer; }
