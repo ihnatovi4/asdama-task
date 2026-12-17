@@ -1,8 +1,12 @@
-/* app.js — клиент веб-интерфейса: статистика, загрузка фото, рендер вердикта. */
+/* app.js — клиент веб-интерфейса: поиск со SSE-стадиями, настройки на лету,
+ * вкладка индексации с прогрессом и отчётом фильтра мусора. */
 'use strict';
 
 const $ = (id) => document.getElementById(id);
-const fmtPct = (v) => (v * 100).toFixed(1) + '%';
+const fmtPct = (v) => (v == null ? '—' : (v * 100).toFixed(1) + '%');
+const escapeHtml = (s) => String(s || '').replace(/[&<>"']/g, (c) => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+}[c]));
 
 const VERDICTS = {
   exact: '✅ Точное совпадение',
@@ -10,36 +14,53 @@ const VERDICTS = {
   not_found: '🚫 Товар не найден в тестовой базе',
 };
 
+/* ================= вкладки ================= */
+
+document.querySelectorAll('.tab').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach((b) => b.classList.toggle('active', b === btn));
+    document.querySelectorAll('.tab-page').forEach((p) => { p.hidden = p.id !== 'tab-' + btn.dataset.tab; });
+    if (btn.dataset.tab === 'admin') { refreshIndexTab(); refreshConfig(); }
+  });
+});
+
+/* ================= шапка и статистика ================= */
+
 async function loadStats() {
   try {
     const s = await (await fetch('/api/stats')).json();
     const el = $('stats');
     if (!s.indexed) {
-      el.innerHTML = 'индекс не построен — <b>python -m app index</b>';
+      el.innerHTML = 'индекс не построен — вкладка «Индексация»';
       return;
     }
-    let html = 'в индексе: <b>' + s.num_products + '</b> товаров · <b>' + s.num_photos +
-      '</b> фото · модель <b>' + s.model + '</b><br>сборка индекса: ' + (s.builtAt || '—');
-    if (s.stale) {
-      el.innerHTML = html + '<br><span class="warn-inline">индекс устарел — пересоберите</span>';
-      const warn = document.createElement('div');
-      warn.className = 'warn-msg';
-      warn.textContent = 'Параметры модели/предобработки изменились после сборки индекса — нужна переиндексация.';
-      $('uploadZone').after(warn);
-    } else {
-      el.innerHTML = html;
-    }
+    const model = String(s.model || '').replace('hf-hub:Marqo/', 'Marqo/');
+    el.innerHTML = 'в индексе: <b>' + s.num_products + '</b> товаров · <b>' + s.num_photos +
+      '</b> фото · модель <b>' + escapeHtml(model) + '</b>' +
+      (s.stale ? ' · <span class="stale-mark">индекс устарел</span>' : '') +
+      '<br>сборка индекса: ' + escapeHtml(s.builtAt || '—');
   } catch (e) {
     $('stats').textContent = 'статистика недоступна';
   }
 }
 
-function renderStages(res) {
+/* ================= поиск (SSE-стадии) ================= */
+
+let searchTimer = null;
+
+function renderStage(ev) {
   const el = $('stages');
   el.hidden = false;
-  el.textContent = 'Стадии: ' + res.stages.map((s) => s.stage + ' ' + s.ms + ' мс').join(' → ') +
-    ' · сравнено с ' + res.compared.products + ' товарами (' + res.compared.rows + ' фото) за ' +
-    res.compared.ms + ' мс';
+  let item = document.getElementById('stage-' + ev.stage);
+  if (!item) {
+    item = document.createElement('span');
+    item.id = 'stage-' + ev.stage;
+    if (el.textContent) el.appendChild(document.createTextNode(' → '));
+    el.appendChild(item);
+  }
+  let text = ev.stage + ' ' + ev.ms + ' мс';
+  if (ev.compared) text += ' (' + ev.compared.products + ' товаров, ' + ev.compared.rows + ' фото)';
+  item.textContent = text;
 }
 
 function renderVerdict(res) {
@@ -72,46 +93,52 @@ function resultCard(it) {
   return div;
 }
 
-function escapeHtml(s) {
-  return String(s || '').replace(/[&<>"']/g, (c) => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
-  }[c]));
-}
-
 async function doSearch(file) {
   $('progress').hidden = false;
   $('stages').hidden = true;
+  $('stages').textContent = '';
   $('verdict').hidden = true;
   $('results').innerHTML = '';
   const t0 = performance.now();
-  const timer = setInterval(() => {
+  searchTimer = setInterval(() => {
     $('timer').textContent = ((performance.now() - t0) / 1000).toFixed(1) + ' c';
   }, 100);
   try {
     const fd = new FormData();
     fd.append('file', file, file.name || 'query.png');
-    const resp = await fetch('/api/search', { method: 'POST', body: fd });
+    const resp = await fetch('/api/search-stream', { method: 'POST', body: fd });
     if (!resp.ok) {
       const err = await resp.json().catch(() => ({}));
       throw new Error(err.detail || 'HTTP ' + resp.status);
     }
-    const res = await resp.json();
-    renderStages(res);
-    renderVerdict(res);
-    const results = $('results');
-    res.items.forEach((it) => results.appendChild(resultCard(it)));
-    if (res.index_stale) {
-      const warn = document.createElement('div');
-      warn.className = 'warn-msg';
-      warn.textContent = 'Внимание: индекс устарел (конфиг изменился после сборки).';
-      results.before(warn);
+    const reader = resp.body.getReader();
+    const decoder = new TextDecoder();
+    let buf = '';
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += decoder.decode(value, { stream: true });
+      let idx;
+      while ((idx = buf.indexOf('\n\n')) >= 0) {
+        const chunk = buf.slice(0, idx);
+        buf = buf.slice(idx + 2);
+        if (!chunk.startsWith('data: ')) continue;
+        const ev = JSON.parse(chunk.slice(6));
+        if (ev.type === 'stage') renderStage(ev);
+        else if (ev.type === 'result') { renderVerdict(ev.result); renderResults(ev.result); }
+      }
     }
   } catch (e) {
     $('results').innerHTML = '<div class="err-msg">Ошибка: ' + escapeHtml(e.message) + '</div>';
   } finally {
-    clearInterval(timer);
+    clearInterval(searchTimer);
     $('progress').hidden = true;
   }
+}
+
+function renderResults(res) {
+  const results = $('results');
+  res.items.forEach((it) => results.appendChild(resultCard(it)));
 }
 
 function setupUpload() {
@@ -132,6 +159,124 @@ function setupUpload() {
     if (f) doSearch(f);
   });
 }
+
+/* ================= настройки (web-ui п.2) ================= */
+
+async function refreshConfig() {
+  const c = await (await fetch('/api/config')).json();
+  $('cfg_t_exact').value = (c.decision.t_exact ?? 0.9).toFixed(2);
+  $('cfg_t_match').value = (c.decision.t_match ?? 0.75).toFixed(2);
+  $('cfg_margin').value = (c.decision.margin ?? 0.02).toFixed(2);
+  $('cfg_top_k').value = c.decision.top_k ?? 3;
+  $('cfg_input_size').value = c.preprocess.input_size ?? 224;
+  $('cfg_rembg').checked = !!c.preprocess.rembg;
+  $('prepWarn').hidden = !c.stale;
+}
+
+async function postConfig(body, statusEl) {
+  const r = await (await fetch('/api/config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).json();
+  if (!r.ok) { $(statusEl).textContent = 'ошибка: ' + (r.detail || '?'); return null; }
+  $(statusEl).textContent = 'применено: ' + r.changed.join(', ');
+  $('prepWarn').hidden = !r.stale;
+  loadStats();
+  return r;
+}
+
+$('applyCfg').addEventListener('click', () => postConfig({
+  decision: {
+    t_exact: parseFloat($('cfg_t_exact').value),
+    t_match: parseFloat($('cfg_t_match').value),
+    margin: parseFloat($('cfg_margin').value),
+    top_k: parseInt($('cfg_top_k').value, 10),
+  },
+}, 'cfgStatus'));
+
+$('saveCfg').addEventListener('click', async () => {
+  const r = await postConfig({
+    decision: {
+      t_exact: parseFloat($('cfg_t_exact').value),
+      t_match: parseFloat($('cfg_t_match').value),
+      margin: parseFloat($('cfg_margin').value),
+      top_k: parseInt($('cfg_top_k').value, 10),
+    },
+  }, 'cfgStatus');
+  if (r) {
+    const s = await (await fetch('/api/config/save', { method: 'POST' })).json();
+    $('cfgStatus').textContent = s.ok ? 'сохранено в config.yaml по умолчанию' : 'ошибка сохранения';
+  }
+});
+
+$('applyPrep').addEventListener('click', () => postConfig({
+  preprocess: {
+    input_size: parseInt($('cfg_input_size').value, 10),
+    rembg: $('cfg_rembg').checked,
+  },
+}, 'prepStatus'));
+
+/* ================= индексация (web-ui п.6) ================= */
+
+let indexPoll = null;
+
+async function refreshIndexTab() {
+  const st = await (await fetch('/api/index/status')).json();
+  const s = st.stats || {};
+  const el = $('indexStats');
+  if (s.indexed) {
+    const model = String(s.model || '').replace('hf-hub:Marqo/', 'Marqo/');
+    el.innerHTML = 'в индексе: <b>' + s.num_products + '</b> товаров · <b>' + s.num_photos + '</b> фото · dim ' +
+      s.dim + ' · модель <b>' + escapeHtml(model) + '</b><br>сборка: ' + escapeHtml(s.builtAt || '—') +
+      ' · каталог: ' + s.catalog_products + ' товаров';
+  } else {
+    el.innerHTML = 'индекс не построен';
+  }
+  $('staleWarn').hidden = !st.stale;
+  $('reindexBtn').disabled = !!st.running;
+  $('indexProgress').hidden = !st.running;
+  if (st.running) {
+    $('indexProgressText').textContent = st.done + '/' + st.total + (st.eta_sec != null ? ' · ETA ' + st.eta_sec + ' c — ' + st.label : '');
+    if (!indexPoll) indexPoll = setInterval(refreshIndexTab, 500);
+  } else if (indexPoll) {
+    clearInterval(indexPoll);
+    indexPoll = null;
+    if (st.report) renderGarbageReport(st.report);
+    loadStats();
+  }
+  if (st.error) { $('indexError').textContent = 'Ошибка: ' + st.error; $('indexError').hidden = false; }
+  else $('indexError').hidden = true;
+}
+
+function thumb(entry, label) {
+  const url = '/' + entry.file;
+  return '<figure class="thumb">' +
+    '<img src="' + url + '" loading="lazy" alt="">' +
+    '<figcaption>' + label + '<br>товар ' + entry.product_id + ' · фото №' + entry.photo_i + '</figcaption>' +
+    '</figure>';
+}
+
+function renderGarbageReport(report) {
+  const el = $('garbageReport');
+  const excluded = report.excluded || [];
+  const suspicious = report.suspicious || [];
+  let html = '<div class="meta">исключено шаблонов/дублей: <b>' + excluded.length +
+    '</b> · подозрительных (остались в индексе с пометкой): <b>' + suspicious.length + '</b></div>';
+  if (excluded.length) {
+    html += '<h4>Исключённые из индекса</h4><div class="thumbs">' +
+      excluded.slice(0, 60).map((x) => thumb(x, x.reason)).join('') + '</div>';
+    if (excluded.length > 60) html += '<div class="meta">…и ещё ' + (excluded.length - 60) + '</div>';
+  }
+  if (suspicious.length) {
+    html += '<h4>Подозрительные (пометка, не исключены)</h4><div class="thumbs">' +
+      suspicious.slice(0, 60).map((x) => thumb(x, 'sim ' + x.max_sim.toFixed(2))).join('') + '</div>';
+  }
+  el.innerHTML = html;
+}
+
+$('reindexBtn').addEventListener('click', async () => {
+  const r = await (await fetch('/api/index/start', { method: 'POST' })).json();
+  if (!r.ok) { $('indexError').textContent = r.error || 'не удалось запустить'; $('indexError').hidden = false; return; }
+  $('garbageReport').textContent = 'индексация выполняется…';
+  refreshIndexTab();
+});
 
 setupUpload();
 loadStats();

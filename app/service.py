@@ -81,32 +81,59 @@ class SearchService:
 
     # ---------- поиск ----------
 
-    def search_bytes(self, data):
-        """Байты фото → результат поиска со стадиями и таймингами."""
+    def search_stream(self, data):
+        """Байты фото → генератор событий поиска (для SSE-стрима веба, web-ui п.4):
+        {type:'stage', stage, ms} по мере прохождения конвейера, затем
+        {type:'result', result}. Стадии честные: сравнение — один проход по N."""
         if not self.ready():
             raise RuntimeError("индекс не загружен")
-        stages = []
         t0 = time.time()
+        stages = []
 
-        def mark(name):
-            stages.append({"stage": name, "ms": round((time.time() - t0) * 1000, 1)})
+        def stage(name, **extra):
+            ev = {"type": "stage", "stage": name, "ms": round((time.time() - t0) * 1000, 1)}
+            ev.update(extra)
+            stages.append({k: ev[k] for k in ("stage", "ms")})
+            yield ev
+
+        yield from stage("приём")
 
         prepared = preprocess.preprocess(data, self.cfg.get("preprocess", {}))
-        mark("предобработка")
+        yield from stage("предобработка")
 
         vec = self.embedder.embed_batch([prepared])[0]
-        mark("эмбеддинг")
+        yield from stage("эмбеддинг")
 
         t1 = time.time()
         ranked, n_rows = index_mod.search_index(
             vec, self.matrix, self.meta,
             top_k=max(3, int(self.cfg.get("decision", {}).get("top_k", 3))))
         compare_ms = (time.time() - t1) * 1000
-        stages.append({"stage": "сравнение", "ms": round(compare_ms, 1)})
-        mark("решение")
+        yield from stage("сравнение",
+                         compared={"rows": int(n_rows), "products": self.meta["num_products"],
+                                   "ms": round(compare_ms, 1)})
 
+        verdict = self._decide(ranked)
+        result = self._build_result(prepared, verdict, ranked, n_rows, compare_ms)
+        yield from stage("решение")
+        result["stages"] = stages
+        yield {"type": "result", "result": result}
+
+    def search_bytes(self, data):
+        """Байты фото → итоговый результат (CLI и обычный API). Стадии и
+        тайминги те же, что в стрим-версии (D4: CLI и веб показывают одно)."""
+        stages = []
+        result = None
+        for ev in self.search_stream(data):
+            if ev["type"] == "stage":
+                stages.append({k: ev[k] for k in ("stage", "ms") if k in ev})
+            else:
+                result = ev["result"]
+        result["stages"] = stages
+        return result
+
+    def _decide(self, ranked):
         verdict = decision.decide(ranked, self.cfg.get("decision", {}))
-
         # Защита от «подозрительных» фото (D16 п.5): инфографика/шаблонные близнецы
         # не дают «точного совпадения» ниже завышенного порога — исход понижается
         # до «несколько вариантов» с сохранением карточек в выдаче.
@@ -122,7 +149,9 @@ class SearchService:
                     "best_score": verdict["best_score"],
                     "confidence": verdict["best_score"],
                 }
+        return verdict
 
+    def _build_result(self, prepared, verdict, ranked, n_rows, compare_ms):
         items = []
         for it in verdict["items"]:
             product = self._product(it["product_id"])
@@ -137,7 +166,6 @@ class SearchService:
                 "file": it.get("file"),
                 "photos": product.get("photos", []),
             })
-
         return {
             "verdict": verdict["verdict"],
             "verdict_text": {
@@ -147,7 +175,7 @@ class SearchService:
             }[verdict["verdict"]],
             "items": items,
             "best_score": round(verdict["best_score"], 4) if verdict["best_score"] is not None else None,
-            "stages": stages,
+            "stages": [],
             "compared": {
                 "rows": int(n_rows),
                 "products": self.meta["num_products"],

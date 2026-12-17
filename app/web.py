@@ -1,31 +1,34 @@
 """Веб-интерфейс (FastAPI): одна страница, светлый минимализм (D4).
 
-Базовый функционал (context/web-ui.md): поиск, вердикт + уверенность, карточки
-с оригиналом и подготовленным фото (D7), счётчики базы, спиннер.
-Плюс /ingest — адрес приёма дампа расширения (D11/D19).
-Полный функционал (настройки на лету, SSE-стадии, вкладка индексации) — этап 5.
+Функционал (context/web-ui.md): поиск с SSE-стадиями, вердикт + уверенность,
+карточки с оригиналом и подготовленным фото (D7), счётчики базы, настройки
+порогов на лету (+ сохранение в config.yaml), вкладка индексации с прогрессом
+и отчётом фильтра мусора, /ingest — адрес приёма дампа расширения (D11/D19).
 """
 import json
 import os
+import threading
 import time
 from contextlib import asynccontextmanager
 
+import yaml
 from fastapi import FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
-from .config import load_config
+from .config import DEFAULT_CONFIG_PATH, load_config
 from .service import SearchService
 
 STATIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
 
 
-def create_app(cfg=None, service=None):
+def create_app(cfg=None, service=None, config_path=None):
     cfg = cfg or load_config()
     svc = service or SearchService(cfg)
     data_dir = svc.data_dir
     raw_dir = os.path.join(data_dir, "raw")
+    config_path = config_path or DEFAULT_CONFIG_PATH
 
     @asynccontextmanager
     async def lifespan(app):
@@ -65,11 +68,136 @@ def create_app(cfg=None, service=None):
         if not data:
             raise HTTPException(400, "Пустой файл")
         res = svc.search_bytes(data)
-        for it in res["items"]:
-            # «подготовленное» фото карточки вычисляем на лету для 1–3 результатов (D7)
-            it["prepared_card_uri"] = svc.product_prepared_uri(it["product_id"], it["matched_photo_i"])
-            it["photo_url"] = "/" + it["file"] if it.get("file") else None
+        res = _decorate_result(res, svc)
         return res
+
+    @app.post("/api/search-stream")
+    def search_stream(file: UploadFile = File(...)):
+        """SSE-стрим стадий конвейера (web-ui п.4): приём → предобработка →
+        эмбеддинг → сравнение → решение → результат. Сравнение честное:
+        один проход по N товарам с таймингом."""
+        if not svc.ready():
+            raise HTTPException(503, "Индекс не построен — запустите «python -m app index» или вкладку «Индексация»")
+        data = file.file.read()
+        if not data:
+            raise HTTPException(400, "Пустой файл")
+
+        def sse():
+            for ev in svc.search_stream(data):
+                if ev["type"] == "result":
+                    ev["result"] = _decorate_result(ev["result"], svc)
+                yield "data: %s\n\n" % json.dumps(ev, ensure_ascii=False)
+            yield "data: %s\n\n" % json.dumps({"type": "done"})
+
+        return StreamingResponse(sse(), media_type="text/event-stream")
+
+    # ---------- настройки на лету (web-ui п.2) ----------
+
+    @app.get("/api/config")
+    def get_config():
+        return {
+            "decision": svc.cfg.get("decision"),
+            "preprocess": svc.cfg.get("preprocess"),
+            "model": (svc.meta or {}).get("model") or svc.cfg.get("model", {}).get("name"),
+            "stale": svc.stale() if svc.meta else False,
+        }
+
+    @app.post("/api/config")
+    def set_config(body: dict):
+        """Применяет настройки на лету: пороги — сразу, без переиндексации;
+        предобработка — с предупреждением (индекс становится устаревшим, D3)."""
+        changed = []
+        decision = body.get("decision") or {}
+        for key in ("t_exact", "t_match", "margin", "suspicious_floor"):
+            if key in decision:
+                try:
+                    svc.cfg.setdefault("decision", {})[key] = float(decision[key])
+                    changed.append("decision.%s" % key)
+                except (TypeError, ValueError):
+                    raise HTTPException(400, "%s должно быть числом" % key)
+        if "top_k" in decision:
+            try:
+                svc.cfg.setdefault("decision", {})["top_k"] = max(1, min(3, int(decision["top_k"])))
+                changed.append("decision.top_k")
+            except (TypeError, ValueError):
+                raise HTTPException(400, "top_k должно быть целым числом")
+        preprocess = body.get("preprocess") or {}
+        for key in ("input_size", "rembg", "rembg_model"):
+            if key in preprocess:
+                val = preprocess[key]
+                if key == "input_size":
+                    val = max(64, min(512, int(val)))
+                elif key == "rembg":
+                    val = bool(val)
+                svc.cfg.setdefault("preprocess", {})[key] = val
+                changed.append("preprocess.%s" % key)
+        return {"ok": True, "changed": changed, "stale": svc.stale() if svc.meta else False}
+
+    @app.post("/api/config/save")
+    def save_config():
+        """«Сохранить по умолчанию»: decision/preprocess/model — в config.yaml
+        (server/collect не трогаем: порт из окружения в файл не попадает)."""
+        current = {}
+        if os.path.exists(config_path):
+            with open(config_path, "r", encoding="utf-8") as f:
+                current = yaml.safe_load(f) or {}
+        for section in ("decision", "preprocess", "model"):
+            if svc.cfg.get(section):
+                current[section] = svc.cfg[section]
+        with open(config_path, "w", encoding="utf-8") as f:
+            yaml.safe_dump(current, f, allow_unicode=True, sort_keys=False)
+        return {"ok": True, "saved": config_path}
+
+    # ---------- индексация (web-ui п.6) ----------
+
+    index_state = {
+        "running": False, "done": 0, "total": 0, "label": "",
+        "eta_sec": None, "startedAt": None, "finishedAt": None,
+        "error": None, "report": None,
+    }
+    index_lock = threading.Lock()
+
+    def _index_progress(done, total, label):
+        with index_lock:
+            index_state["done"] = done
+            index_state["total"] = total
+            index_state["label"] = label
+            elapsed = time.time() - (index_state["startedAt"] or time.time())
+            index_state["eta_sec"] = round((elapsed / done) * (total - done)) if done else None
+
+    def _index_worker():
+        try:
+            meta = svc.build_index(progress=_index_progress)
+            with index_lock:
+                index_state["report"] = meta.get("garbage", {})
+        except Exception as e:  # сообщение уйдёт в UI
+            with index_lock:
+                index_state["error"] = str(e)
+        finally:
+            with index_lock:
+                index_state["running"] = False
+                index_state["finishedAt"] = time.time()
+
+    @app.post("/api/index/start")
+    def index_start():
+        with index_lock:
+            if index_state["running"]:
+                return {"ok": False, "error": "индексация уже выполняется"}
+            index_state.update({
+                "running": True, "done": 0, "total": 0, "label": "старт…",
+                "eta_sec": None, "startedAt": time.time(), "finishedAt": None,
+                "error": None, "report": None,
+            })
+        threading.Thread(target=_index_worker, daemon=True).start()
+        return {"ok": True}
+
+    @app.get("/api/index/status")
+    def index_status():
+        with index_lock:
+            st = dict(index_state)
+        st["stats"] = svc.stats()
+        st["stale"] = svc.stale() if svc.meta else False
+        return st
 
     @app.post("/ingest")
     async def ingest(request: Request):
@@ -97,6 +225,14 @@ def create_app(cfg=None, service=None):
     app.mount("/", _StaticFiles(directory=STATIC_DIR, html=True), name="static")
 
     return app
+
+
+def _decorate_result(res, svc):
+    """Карточки результата: ссылка на оригинал + подготовленное фото (D7)."""
+    for it in res.get("items", []):
+        it["prepared_card_uri"] = svc.product_prepared_uri(it["product_id"], it["matched_photo_i"])
+        it["photo_url"] = "/" + it["file"] if it.get("file") else None
+    return res
 
 
 def run(cfg=None, stub=False):

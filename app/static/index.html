@@ -15,24 +15,79 @@
     <div id="stats" class="stats">загрузка…</div>
   </header>
 
+  <nav class="tabs">
+    <button class="tab active" data-tab="search">Поиск</button>
+    <button class="tab" data-tab="admin">Индексация и настройки</button>
+  </nav>
+
   <main>
-    <section id="uploadZone" class="card">
-      <div id="dropzone">
-        <input type="file" id="fileInput" accept="image/*" hidden>
-        <div class="dz-icon">📷</div>
-        <div class="dz-text"><b>Перетащите фото игрушки</b> или нажмите, чтобы выбрать</div>
-        <div class="dz-hint">Живое фото из отзыва — другой фон, ракурс, свет: так и надо</div>
+    <!-- ================= вкладка «Поиск» ================= -->
+    <section id="tab-search" class="tab-page">
+      <div id="uploadZone" class="card">
+        <div id="dropzone">
+          <input type="file" id="fileInput" accept="image/*" hidden>
+          <div class="dz-icon">📷</div>
+          <div class="dz-text"><b>Перетащите фото игрушки</b> или нажмите, чтобы выбрать</div>
+          <div class="dz-hint">Живое фото из отзыва — другой фон, ракурс, свет: так и надо</div>
+        </div>
+        <div id="progress" class="progress" hidden>
+          <div class="spinner"></div>
+          <span id="timer">0.0 c</span>
+          <span class="progress-text">обработка запроса…</span>
+        </div>
       </div>
-      <div id="progress" class="progress" hidden>
-        <div class="spinner"></div>
-        <span id="timer">0.0 c</span>
-        <span class="progress-text">обработка запроса…</span>
-      </div>
+
+      <section id="stages" class="stages" hidden></section>
+      <section id="verdict" class="verdict" hidden></section>
+      <section id="results"></section>
     </section>
 
-    <section id="stages" class="stages" hidden></section>
-    <section id="verdict" class="verdict" hidden></section>
-    <section id="results"></section>
+    <!-- ================= вкладка «Индексация и настройки» ================= -->
+    <section id="tab-admin" class="tab-page" hidden>
+      <div class="card">
+        <h2>Индексация</h2>
+        <div id="indexStats" class="index-stats">—</div>
+        <div id="staleWarn" class="warn-msg" hidden>
+          Параметры модели/предобработки изменились после сборки индекса — нужна переиндексация.
+        </div>
+        <div class="row">
+          <button id="reindexBtn" class="primary">Пересобрать индекс</button>
+          <span id="indexProgress" class="index-progress" hidden>
+            <div class="spinner small"></div>
+            <span id="indexProgressText">0/0</span>
+          </span>
+        </div>
+        <div id="indexError" class="err-msg" hidden></div>
+        <h3>Отчёт фильтра мусора (D16)</h3>
+        <div id="garbageReport" class="garbage-report">Индексация ещё не запускалась в этой сессии.</div>
+      </div>
+
+      <div class="card">
+        <h2>Настройки сравнения</h2>
+        <div class="settings-grid">
+          <label>T_exact (порог точного совпадения) <input type="number" id="cfg_t_exact" step="0.01" min="0" max="1"></label>
+          <label>T_match (порог «нескольких вариантов») <input type="number" id="cfg_t_match" step="0.01" min="0" max="1"></label>
+          <label>margin (отрыв от второго места) <input type="number" id="cfg_margin" step="0.01" min="0" max="1"></label>
+          <label>top_k (макс. карточек в «нескольких вариантах») <input type="number" id="cfg_top_k" step="1" min="1" max="3"></label>
+        </div>
+        <div class="row">
+          <button id="applyCfg">Применить (без переиндексации)</button>
+          <button id="saveCfg" class="primary">Сохранить по умолчанию</button>
+        </div>
+        <div id="cfgStatus" class="meta"></div>
+
+        <h2>Предобработка <span class="meta">(изменение требует переиндексации)</span></h2>
+        <div class="settings-grid">
+          <label>Размер входа модели <input type="number" id="cfg_input_size" step="32" min="64" max="512"></label>
+          <label class="check"><input type="checkbox" id="cfg_rembg"> удалять фон (rembg, медленнее)</label>
+        </div>
+        <div class="row">
+          <button id="applyPrep">Применить предобработку</button>
+        </div>
+        <div id="prepWarn" class="warn-msg" hidden>Параметры предобработки изменились — индекс устарел, нужна переиндексация (вкладка выше).</div>
+        <div id="prepStatus" class="meta"></div>
+      </div>
+    </section>
   </main>
 
   <footer>
