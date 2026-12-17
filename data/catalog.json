@@ -1,7 +1,7 @@
 {
   "schema": "asdama-catalog",
   "version": 1,
-  "builtAt": "2026-12-18T00:45:18+0300",
+  "builtAt": "2026-12-18T00:49:24+0300",
   "sourceDumps": [
     "ingest-20261218-004317.json"
   ],
@@ -346,6 +346,13 @@
           "url": "https://mns-basket-cdn-02.geobasket.net/vol5784/part578485/578485649/images/big/6.webp?picsUpdate=0",
           "bytes": 60884,
           "sha256": "006069175606dd10ac28f594935bc457510c58dc127475113f738f0a524572ab"
+        },
+        {
+          "i": 7,
+          "file": "photos/578485649/big_7.webp",
+          "url": "https://mns-basket-cdn-02.geobasket.net/vol5784/part578485/578485649/images/big/7.webp?picsUpdate=0",
+          "bytes": 51286,
+          "sha256": "ed155d24d121b419a9d1ec9b969406a5e5ce9926d41e8e8e16e8073be1eabb5a"
         }
       ]
     },
@@ -580,6 +587,13 @@
           "url": "https://mns-basket-cdn-02.geobasket.net/vol6980/part698029/698029622/images/big/6.webp?picsUpdate=0",
           "bytes": 60884,
           "sha256": "006069175606dd10ac28f594935bc457510c58dc127475113f738f0a524572ab"
+        },
+        {
+          "i": 7,
+          "file": "photos/698029622/big_7.webp",
+          "url": "https://mns-basket-cdn-02.geobasket.net/vol6980/part698029/698029622/images/big/7.webp?picsUpdate=0",
+          "bytes": 51286,
+          "sha256": "ed155d24d121b419a9d1ec9b969406a5e5ce9926d41e8e8e16e8073be1eabb5a"
         }
       ]
     },
@@ -2846,7 +2860,50 @@
       "brand": "ASDAMA 3D",
       "wb_url": "https://www.wildberries.ru/catalog/1152266445/detail.aspx",
       "pics": 6,
-      "photos": []
+      "photos": [
+        {
+          "i": 1,
+          "file": "photos/1152266445/big_1.webp",
+          "url": "https://mns-basket-cdn-02.geobasket.net/vol11522/part1152266/1152266445/images/big/1.webp?picsUpdate=0",
+          "bytes": 103164,
+          "sha256": "9e5115760efd7c29205251d827d4404a6fbb72c09a771ea0cb92fcb8ce950627"
+        },
+        {
+          "i": 2,
+          "file": "photos/1152266445/big_2.webp",
+          "url": "https://mns-basket-cdn-02.geobasket.net/vol11522/part1152266/1152266445/images/big/2.webp?picsUpdate=0",
+          "bytes": 103844,
+          "sha256": "9332864bd7fbb9a3ff2bd07d5b9be2f1c01830e545311012ca19bc63f614648c"
+        },
+        {
+          "i": 3,
+          "file": "photos/1152266445/big_3.webp",
+          "url": "https://mns-basket-cdn-02.geobasket.net/vol11522/part1152266/1152266445/images/big/3.webp?picsUpdate=0",
+          "bytes": 102084,
+          "sha256": "b4e98f50c189b3ffb818a99a8a4bc903b45f50c06b073b7f71b5d9fea5eb087a"
+        },
+        {
+          "i": 4,
+          "file": "photos/1152266445/big_4.webp",
+          "url": "https://mns-basket-cdn-02.geobasket.net/vol11522/part1152266/1152266445/images/big/4.webp?picsUpdate=0",
+          "bytes": 61446,
+          "sha256": "8d4a256c5a902d393f8ae7e7847a8b75ce7cb4c0114f908eb947d774b02ad181"
+        },
+        {
+          "i": 5,
+          "file": "photos/1152266445/big_5.webp",
+          "url": "https://mns-basket-cdn-02.geobasket.net/vol11522/part1152266/1152266445/images/big/5.webp?picsUpdate=0",
+          "bytes": 51286,
+          "sha256": "ed155d24d121b419a9d1ec9b969406a5e5ce9926d41e8e8e16e8073be1eabb5a"
+        },
+        {
+          "i": 6,
+          "file": "photos/1152266445/big_6.webp",
+          "url": "https://mns-basket-cdn-02.geobasket.net/vol11522/part1152266/1152266445/images/big/6.webp?picsUpdate=0",
+          "bytes": 253032,
+          "sha256": "f4f59547183ea547bb87d2af981db948468640040390d1417a148a590327f319"
+        }
+      ]
     },
     {
       "id": 1190619141,
@@ -4685,7 +4742,50 @@
       "brand": "ASDAMA 3D",
       "wb_url": "https://www.wildberries.ru/catalog/1261908912/detail.aspx",
       "pics": 6,
-      "photos": []
+      "photos": [
+        {
+          "i": 1,
+          "file": "photos/1261908912/big_1.webp",
+          "url": "https://mns-basket-cdn-02.geobasket.net/vol12619/part1261908/1261908912/images/big/1.webp?picsUpdate=0",
+          "bytes": 105906,
+          "sha256": "dc689a52c58d1bee15689425b051a4944063fd98b261f7eee5dc1ee2a70dd23d"
+        },
+        {
+          "i": 2,
+          "file": "photos/1261908912/big_2.webp",
+          "url": "https://mns-basket-cdn-02.geobasket.net/vol12619/part1261908/1261908912/images/big/2.webp?picsUpdate=0",
+          "bytes": 115074,
+          "sha256": "cbefd734222c6efe5a330868da589232377598deff678a8a437fdff63428006e"
+        },
+        {
+          "i": 3,
+          "file": "photos/1261908912/big_3.webp",
+          "url": "https://mns-basket-cdn-02.geobasket.net/vol12619/part1261908/1261908912/images/big/3.webp?picsUpdate=0",
+          "bytes": 99088,
+          "sha256": "6053b76db8b5ffaf37307d2e328394d61ba129ffdc8b4a3b3915632d3026f832"
+        },
+        {
+          "i": 4,
+          "file": "photos/1261908912/big_4.webp",
+          "url": "https://mns-basket-cdn-02.geobasket.net/vol12619/part1261908/1261908912/images/big/4.webp?picsUpdate=0",
+          "bytes": 61446,
+          "sha256": "8d4a256c5a902d393f8ae7e7847a8b75ce7cb4c0114f908eb947d774b02ad181"
+        },
+        {
+          "i": 5,
+          "file": "photos/1261908912/big_5.webp",
+          "url": "https://mns-basket-cdn-02.geobasket.net/vol12619/part1261908/1261908912/images/big/5.webp?picsUpdate=0",
+          "bytes": 51286,
+          "sha256": "ed155d24d121b419a9d1ec9b969406a5e5ce9926d41e8e8e16e8073be1eabb5a"
+        },
+        {
+          "i": 6,
+          "file": "photos/1261908912/big_6.webp",
+          "url": "https://mns-basket-cdn-02.geobasket.net/vol12619/part1261908/1261908912/images/big/6.webp?picsUpdate=0",
+          "bytes": 253032,
+          "sha256": "f4f59547183ea547bb87d2af981db948468640040390d1417a148a590327f319"
+        }
+      ]
     },
     {
       "id": 1261908916,
@@ -5305,7 +5405,50 @@
       "brand": "ASDAMA 3D",
       "wb_url": "https://www.wildberries.ru/catalog/1263910818/detail.aspx",
       "pics": 6,
-      "photos": []
+      "photos": [
+        {
+          "i": 1,
+          "file": "photos/1263910818/big_1.webp",
+          "url": "https://mns-basket-cdn-02.geobasket.net/vol12639/part1263910/1263910818/images/big/1.webp?picsUpdate=0",
+          "bytes": 98260,
+          "sha256": "95832203a26f8294b96320ffa4d08e2011c6cd6e870b61b51ffc8122e6ca0573"
+        },
+        {
+          "i": 2,
+          "file": "photos/1263910818/big_2.webp",
+          "url": "https://mns-basket-cdn-02.geobasket.net/vol12639/part1263910/1263910818/images/big/2.webp?picsUpdate=0",
+          "bytes": 99892,
+          "sha256": "569ae08b407272701716bf84242e2d05e7c2fde610d8419c22ba2c0eee6c9c92"
+        },
+        {
+          "i": 3,
+          "file": "photos/1263910818/big_3.webp",
+          "url": "https://mns-basket-cdn-02.geobasket.net/vol12639/part1263910/1263910818/images/big/3.webp?picsUpdate=0",
+          "bytes": 99490,
+          "sha256": "f785a3c9ce8a813d86b516ffb4f989f7109e7d9d196c5ffd367e19c237cd6fed"
+        },
+        {
+          "i": 4,
+          "file": "photos/1263910818/big_4.webp",
+          "url": "https://mns-basket-cdn-02.geobasket.net/vol12639/part1263910/1263910818/images/big/4.webp?picsUpdate=0",
+          "bytes": 61446,
+          "sha256": "8d4a256c5a902d393f8ae7e7847a8b75ce7cb4c0114f908eb947d774b02ad181"
+        },
+        {
+          "i": 5,
+          "file": "photos/1263910818/big_5.webp",
+          "url": "https://mns-basket-cdn-02.geobasket.net/vol12639/part1263910/1263910818/images/big/5.webp?picsUpdate=0",
+          "bytes": 51286,
+          "sha256": "ed155d24d121b419a9d1ec9b969406a5e5ce9926d41e8e8e16e8073be1eabb5a"
+        },
+        {
+          "i": 6,
+          "file": "photos/1263910818/big_6.webp",
+          "url": "https://mns-basket-cdn-02.geobasket.net/vol12639/part1263910/1263910818/images/big/6.webp?picsUpdate=0",
+          "bytes": 253032,
+          "sha256": "f4f59547183ea547bb87d2af981db948468640040390d1417a148a590327f319"
+        }
+      ]
     },
     {
       "id": 1264122955,
@@ -5443,6 +5586,20 @@
           "url": "https://mns-basket-cdn-02.geobasket.net/vol12681/part1268122/1268122787/images/big/4.webp?picsUpdate=0",
           "bytes": 61446,
           "sha256": "8d4a256c5a902d393f8ae7e7847a8b75ce7cb4c0114f908eb947d774b02ad181"
+        },
+        {
+          "i": 5,
+          "file": "photos/1268122787/big_5.webp",
+          "url": "https://mns-basket-cdn-02.geobasket.net/vol12681/part1268122/1268122787/images/big/5.webp?picsUpdate=0",
+          "bytes": 51286,
+          "sha256": "ed155d24d121b419a9d1ec9b969406a5e5ce9926d41e8e8e16e8073be1eabb5a"
+        },
+        {
+          "i": 6,
+          "file": "photos/1268122787/big_6.webp",
+          "url": "https://mns-basket-cdn-02.geobasket.net/vol12681/part1268122/1268122787/images/big/6.webp?picsUpdate=0",
+          "bytes": 253032,
+          "sha256": "f4f59547183ea547bb87d2af981db948468640040390d1417a148a590327f319"
         }
       ]
     },
@@ -5568,6 +5725,34 @@
           "url": "https://mns-basket-cdn-02.geobasket.net/vol12682/part1268222/1268222505/images/big/2.webp?picsUpdate=0",
           "bytes": 119288,
           "sha256": "9c07f25acd3ebf0f03b22c72128f6ca790fc6d9bd9b8b81e86c1c8dfd85cfabc"
+        },
+        {
+          "i": 3,
+          "file": "photos/1268222505/big_3.webp",
+          "url": "https://mns-basket-cdn-02.geobasket.net/vol12682/part1268222/1268222505/images/big/3.webp?picsUpdate=0",
+          "bytes": 94474,
+          "sha256": "33cfc67ba5d73d6af32200c46f78be345312a3f5eec46691c9d38f6f57c414a5"
+        },
+        {
+          "i": 4,
+          "file": "photos/1268222505/big_4.webp",
+          "url": "https://mns-basket-cdn-02.geobasket.net/vol12682/part1268222/1268222505/images/big/4.webp?picsUpdate=0",
+          "bytes": 61446,
+          "sha256": "8d4a256c5a902d393f8ae7e7847a8b75ce7cb4c0114f908eb947d774b02ad181"
+        },
+        {
+          "i": 5,
+          "file": "photos/1268222505/big_5.webp",
+          "url": "https://mns-basket-cdn-02.geobasket.net/vol12682/part1268222/1268222505/images/big/5.webp?picsUpdate=0",
+          "bytes": 51286,
+          "sha256": "ed155d24d121b419a9d1ec9b969406a5e5ce9926d41e8e8e16e8073be1eabb5a"
+        },
+        {
+          "i": 6,
+          "file": "photos/1268222505/big_6.webp",
+          "url": "https://mns-basket-cdn-02.geobasket.net/vol12682/part1268222/1268222505/images/big/6.webp?picsUpdate=0",
+          "bytes": 253032,
+          "sha256": "f4f59547183ea547bb87d2af981db948468640040390d1417a148a590327f319"
         }
       ]
     },
@@ -5964,7 +6149,50 @@
       "brand": "ASDAMA 3D",
       "wb_url": "https://www.wildberries.ru/catalog/1297673999/detail.aspx",
       "pics": 6,
-      "photos": []
+      "photos": [
+        {
+          "i": 1,
+          "file": "photos/1297673999/big_1.webp",
+          "url": "https://mns-basket-cdn-02.geobasket.net/vol12976/part1297673/1297673999/images/big/1.webp?picsUpdate=0",
+          "bytes": 56826,
+          "sha256": "e150683693c188b0f667af7a9287dc1404de4d1a2872c1c59ad29ebc9633b688"
+        },
+        {
+          "i": 2,
+          "file": "photos/1297673999/big_2.webp",
+          "url": "https://mns-basket-cdn-02.geobasket.net/vol12976/part1297673/1297673999/images/big/2.webp?picsUpdate=0",
+          "bytes": 53340,
+          "sha256": "8a6f3956bd036ae4fd5a2fe8aa3be1cf8404332e6ed639d2e6152c65fad17107"
+        },
+        {
+          "i": 3,
+          "file": "photos/1297673999/big_3.webp",
+          "url": "https://mns-basket-cdn-02.geobasket.net/vol12976/part1297673/1297673999/images/big/3.webp?picsUpdate=0",
+          "bytes": 54568,
+          "sha256": "f0b22fa817f0fc645306a4c7d1c04ff523fa6f956478c2c1a519b094980051af"
+        },
+        {
+          "i": 4,
+          "file": "photos/1297673999/big_4.webp",
+          "url": "https://mns-basket-cdn-02.geobasket.net/vol12976/part1297673/1297673999/images/big/4.webp?picsUpdate=0",
+          "bytes": 61446,
+          "sha256": "8d4a256c5a902d393f8ae7e7847a8b75ce7cb4c0114f908eb947d774b02ad181"
+        },
+        {
+          "i": 5,
+          "file": "photos/1297673999/big_5.webp",
+          "url": "https://mns-basket-cdn-02.geobasket.net/vol12976/part1297673/1297673999/images/big/5.webp?picsUpdate=0",
+          "bytes": 51286,
+          "sha256": "ed155d24d121b419a9d1ec9b969406a5e5ce9926d41e8e8e16e8073be1eabb5a"
+        },
+        {
+          "i": 6,
+          "file": "photos/1297673999/big_6.webp",
+          "url": "https://mns-basket-cdn-02.geobasket.net/vol12976/part1297673/1297673999/images/big/6.webp?picsUpdate=0",
+          "bytes": 253032,
+          "sha256": "f4f59547183ea547bb87d2af981db948468640040390d1417a148a590327f319"
+        }
+      ]
     },
     {
       "id": 1300846401,
@@ -7349,7 +7577,50 @@
       "brand": "ASDAMA 3D",
       "wb_url": "https://www.wildberries.ru/catalog/1509129142/detail.aspx",
       "pics": 6,
-      "photos": []
+      "photos": [
+        {
+          "i": 1,
+          "file": "photos/1509129142/big_1.webp",
+          "url": "https://mns-basket-cdn-02.geobasket.net/vol15091/part1509129/1509129142/images/big/1.webp?picsUpdate=0",
+          "bytes": 112978,
+          "sha256": "b8277df09deded7ebf417a5a8d0c212de4a2ff2036655c355c7e07d6dda0a3ad"
+        },
+        {
+          "i": 2,
+          "file": "photos/1509129142/big_2.webp",
+          "url": "https://mns-basket-cdn-02.geobasket.net/vol15091/part1509129/1509129142/images/big/2.webp?picsUpdate=0",
+          "bytes": 126156,
+          "sha256": "28f56d51e80b83b3e3fe1714add5653df5b6b906fd4b7cff3edf81cca3a38efb"
+        },
+        {
+          "i": 3,
+          "file": "photos/1509129142/big_3.webp",
+          "url": "https://mns-basket-cdn-02.geobasket.net/vol15091/part1509129/1509129142/images/big/3.webp?picsUpdate=0",
+          "bytes": 128838,
+          "sha256": "f3f7191d2e874bef6fcdb087ff2966e0c634931d8420cb9d6b6c8d5628bc78bb"
+        },
+        {
+          "i": 4,
+          "file": "photos/1509129142/big_4.webp",
+          "url": "https://mns-basket-cdn-02.geobasket.net/vol15091/part1509129/1509129142/images/big/4.webp?picsUpdate=0",
+          "bytes": 167788,
+          "sha256": "2e211ee349944c4488446414321526888b880ad8477171d87d24cceb874f4181"
+        },
+        {
+          "i": 5,
+          "file": "photos/1509129142/big_5.webp",
+          "url": "https://mns-basket-cdn-02.geobasket.net/vol15091/part1509129/1509129142/images/big/5.webp?picsUpdate=0",
+          "bytes": 191210,
+          "sha256": "f09300d722902077327289911080dd7e73c1059f42de2f2aab9a18d5721b54ec"
+        },
+        {
+          "i": 6,
+          "file": "photos/1509129142/big_6.webp",
+          "url": "https://mns-basket-cdn-02.geobasket.net/vol15091/part1509129/1509129142/images/big/6.webp?picsUpdate=0",
+          "bytes": 253032,
+          "sha256": "f4f59547183ea547bb87d2af981db948468640040390d1417a148a590327f319"
+        }
+      ]
     },
     {
       "id": 1509170265,

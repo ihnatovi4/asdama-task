@@ -215,11 +215,17 @@ $('applyPrep').addEventListener('click', () => postConfig({
 
 /* ================= индексация (web-ui п.6) ================= */
 
-let indexPoll = null;
+// единый опрос обеих фаз (база → индекс): баг 2026-12-18 — во время базовой
+// фазы опроса не было, и спиннер застывал до перезагрузки страницы
+let adminPoll = null;
+let garbageShown = false;
 
 async function refreshIndexTab() {
-  const st = await (await fetch('/api/index/status')).json();
-  await refreshBaseTab(st);
+  const [st, b] = await Promise.all([
+    (await fetch('/api/index/status')).json(),
+    (await fetch('/api/base/status')).json(),
+  ]);
+  refreshBaseTab(b);
   const s = st.stats || {};
   const el = $('indexStats');
   // адрес приёма расширения = origin этой страницы + /ingest (совпадает с тем,
@@ -235,19 +241,23 @@ async function refreshIndexTab() {
     el.innerHTML = 'индекс не построен';
   }
   $('staleWarn').hidden = !st.stale;
-  $('reindexBtn').disabled = !!st.running;
+  $('reindexBtn').disabled = !!st.running || !!b.running;
   $('indexProgress').hidden = !st.running;
   if (st.running) {
     $('indexProgressText').textContent = st.done + '/' + st.total + (st.eta_sec != null ? ' · ETA ' + st.eta_sec + ' c — ' + st.label : '');
-    if (!indexPoll) indexPoll = setInterval(refreshIndexTab, 500);
-  } else if (indexPoll) {
-    clearInterval(indexPoll);
-    indexPoll = null;
-    if (st.report) renderGarbageReport(st.report);
-    loadStats();
   }
   if (st.error) { $('indexError').textContent = 'Ошибка: ' + st.error; $('indexError').hidden = false; }
   else $('indexError').hidden = true;
+
+  const busy = !!st.running || !!b.running;
+  if (busy) {
+    if (!adminPoll) adminPoll = setInterval(refreshIndexTab, 700);
+  } else if (adminPoll) {
+    clearInterval(adminPoll);
+    adminPoll = null;
+    if (st.report && !garbageShown) { renderGarbageReport(st.report); garbageShown = true; }
+    loadStats();
+  }
 }
 
 function thumb(entry, label) {
@@ -280,8 +290,7 @@ function renderGarbageReport(report) {
 
 let baseLogShown = false;
 
-async function refreshBaseTab() {
-  const b = await (await fetch('/api/base/status')).json();
+function refreshBaseTab(b) {
   $('buildBaseBtn').disabled = !!b.running;
   $('baseProgress').hidden = !b.running;
   const log = $('baseLog');
