@@ -16,6 +16,12 @@ async function refresh() {
   const state = await chrome.runtime.sendMessage({ type: 'wb-get-state' });
   if (!state || !state.ok) return setStatus('нет связи с background', 'err');
   document.getElementById('count').textContent = String(state.count);
+  const hook = document.getElementById('hookStatus');
+  if ((state.aliveTabs || 0) > 0) {
+    hook.textContent = 'перехват активен (' + state.aliveTabs + ' вкл. WB) — листайте каталог';
+  } else {
+    hook.textContent = 'перехват НЕ активен: обновите расширение (↻) и страницу каталога (F5)';
+  }
   document.getElementById('lastPage').textContent = state.lastPageUrl || 'страница ещё не открыта';
   document.getElementById('lastCapture').textContent = 'последний ответ: ' + fmtTs(state.lastCaptureTs);
   document.getElementById('onlyAsdama').checked = state.filterMode !== 'all';

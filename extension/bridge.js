@@ -6,6 +6,12 @@
   if (window.__wbBridge) return;
   window.__wbBridge = true;
 
+  // Диагностика (D31): сообщить SW, что на этой вкладке расширение активно
+  // (иначе «0 товаров» не отличить от «контент-скрипты не внедрились»).
+  try {
+    chrome.runtime.sendMessage({ type: 'wb-alive' });
+  } catch (e) {}
+
   // Стартовая конфигурация из service worker → в MAIN world.
   try {
     chrome.runtime.sendMessage({ type: 'wb-get-state' }, (state) => {

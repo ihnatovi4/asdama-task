@@ -17,6 +17,17 @@ chrome.storage.local.get('products', (st) => {
   badgeCount(Object.keys(st.products || {}).length);
 });
 
+// Вкладка закрыта → убрать её из живых мостов.
+chrome.tabs.onRemoved.addListener((tabId) => {
+  chrome.storage.local.get('aliveTabs', (st) => {
+    const tabs = st.aliveTabs || {};
+    if (tabId in tabs) {
+      delete tabs[tabId];
+      chrome.storage.local.set({ aliveTabs: tabs });
+    }
+  });
+});
+
 async function getConfig() {
   const st = await chrome.storage.local.get(['filterMode', 'ingest', 'lastPageUrl', 'lastCaptureTs', 'products']);
   return {
@@ -50,6 +61,18 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     if (!msg || typeof msg.type !== 'string') return sendResponse({ ok: false, error: 'bad message' });
     try {
       switch (msg.type) {
+        case 'wb-alive': {
+          // мост жив на этой вкладке → расширение внедрилось; URL запоминаем сразу
+          const st = await chrome.storage.local.get(['aliveTabs', 'lastPageUrl']);
+          const tabs = st.aliveTabs || {};
+          if (sender.tab) tabs[sender.tab.id] = Date.now();
+          const patch = { aliveTabs: tabs };
+          const url = sender && sender.tab ? sender.tab.url : null;
+          if (url && !st.lastPageUrl) patch.lastPageUrl = url;
+          await chrome.storage.local.set(patch);
+          sendResponse({ ok: true, aliveCount: Object.keys(tabs).length });
+          break;
+        }
         case 'wb-products': {
           const r = await addProducts(msg.items);
           const url = sender && sender.tab ? sender.tab.url : null;
@@ -59,6 +82,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         }
         case 'wb-get-state': {
           const cfg = await getConfig();
+          const st2 = await chrome.storage.local.get('aliveTabs');
           sendResponse({
             ok: true,
             count: Object.keys(cfg.products).length,
@@ -66,6 +90,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
             ingest: cfg.ingest,
             lastPageUrl: cfg.lastPageUrl,
             lastCaptureTs: cfg.lastCaptureTs,
+            aliveTabs: Object.keys(st2.aliveTabs || {}).length,
           });
           break;
         }
