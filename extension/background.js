@@ -52,6 +52,14 @@ async function addProducts(items) {
   return { added, count };
 }
 
+function normalizeIngest(u) {
+  // UX-фикс (D31): адрес без пути /ingest или с лишним «/» — частая ошибка
+  // при ручном вводе; приводим к каноническому виду.
+  u = String(u || '').trim().replace(/\/+$/, '');
+  if (u && !/\/ingest$/.test(u)) u += '/ingest';
+  return u;
+}
+
 function buildExportFrom(products, filterMode, pageUrl) {
   return WBCollect.buildExport(products, { source: 'extension', pageUrl, filterMode });
 }
@@ -107,7 +115,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         case 'wb-set-config': {
           const patch = {};
           if (typeof msg.filterMode === 'string') patch.filterMode = msg.filterMode;
-          if (typeof msg.ingest === 'string' && msg.ingest.trim()) patch.ingest = msg.ingest.trim();
+          if (typeof msg.ingest === 'string' && msg.ingest.trim()) patch.ingest = normalizeIngest(msg.ingest);
           if (Object.keys(patch).length) await chrome.storage.local.set(patch);
           if (patch.filterMode) {
             const tabs = await chrome.tabs.query({ url: ['https://www.wildberries.ru/*', 'https://wildberries.ru/*', 'https://www.wb.ru/*', 'https://wb.ru/*'] });
@@ -136,15 +144,16 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
             sendResponse({ ok: false, error: 'База пуста — нечего отправлять' });
             break;
           }
+          const target = normalizeIngest(cfg.ingest);
           try {
-            const res = await fetch(cfg.ingest, {
+            const res = await fetch(target, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify(exportObj),
             });
-            sendResponse({ ok: res.ok, status: res.status });
+            sendResponse({ ok: res.ok, status: res.status, target });
           } catch (e) {
-            sendResponse({ ok: false, error: String((e && e.message) || e) });
+            sendResponse({ ok: false, error: String((e && e.message) || e) + ' → ' + target });
           }
           break;
         }

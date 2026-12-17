@@ -59,6 +59,12 @@ document.getElementById('postBtn').addEventListener('click', async () => {
   const btn = document.getElementById('postBtn');
   btn.disabled = true;
   setStatus('отправка…');
+  // UX-фикс (D31): сохраняем адрес из поля ПЕРЕД отправкой — раньше
+  // использовался последний сохранённый, и «Failed to fetch» сбивал с толку
+  await chrome.runtime.sendMessage({
+    type: 'wb-set-config',
+    ingest: document.getElementById('ingest').value,
+  });
   const res = await chrome.runtime.sendMessage({ type: 'wb-post' });
   btn.disabled = false;
   if (res && res.ok) setStatus('отправлено, сервер ответил ' + res.status, 'ok');
