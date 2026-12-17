@@ -68,3 +68,23 @@ def test_preprocess_pipeline_shape_and_determinism():
     p2 = preprocess.preprocess(data, {"input_size": 224})
     assert p1.size == (224, 224)
     assert np.asarray(p1).tobytes() == np.asarray(p2).tobytes()  # детерминизм — важно для stub-эмбеддера
+
+
+def test_query_views_tta_off():
+    img = Image.new("RGB", (40, 20), (255, 255, 255))
+    img.paste(Image.new("RGB", (20, 20), (200, 30, 30)), (0, 0))
+    data = png(img)
+    assert preprocess.query_views(data, {}) is None
+    assert preprocess.query_views(data, {"tta": False}) is None
+
+
+def test_query_views_tta_on_five_views():
+    img = Image.new("RGB", (40, 20), (255, 255, 255))
+    img.paste(Image.new("RGB", (20, 20), (200, 30, 30)), (0, 0))
+    data = png(img)
+    views = preprocess.query_views(data, {"tta": True})
+    assert len(views) == 5  # флип + повороты ±8/±15; оригинал добавляет вызывающий код
+    loaded = [Image.open(io.BytesIO(v)) for v in views]
+    assert loaded[0].size == (40, 20)   # флип — размер исходного
+    assert loaded[2].size != (40, 20)   # поворот с expand — холст больше
+    assert len(set(views)) == 5         # все вью различимы

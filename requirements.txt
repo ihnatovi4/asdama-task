@@ -13,7 +13,7 @@ httpx>=0.27  # TestClient для API-тестов
 
 # Опционально — реальный эмбеддер (см. README, раздел «Модель»):
 #   ВАЖНО (Intel Mac, D27): последняя torch с колёсами macosx x86_64 — 2.2.2 (python 3.8–3.12).
-# pip install torch==2.2.2 open_clip-torch
+# pip install torch==2.2.2 open_clip-torch timm
 # Без них работают CLI/веб со stub-эмбеддером (--stub).
 # Опционально — удаление фона (preprocess.rembg=true), проверено на целевой машине:
 # pip install rembg onnxruntime 'numba==0.62.1' 'scipy==1.13.1'
