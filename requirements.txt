@@ -11,7 +11,8 @@ pytest>=8.0
 httpx>=0.27  # TestClient для API-тестов
 
 # Опционально — реальный эмбеддер (см. README, раздел «Модель»):
-#   torch (версия пинится после проверки установки, D5/D20) + open_clip-torch
-#   или timm для DINOv2. Без них работают CLI/веб со stub-эмбеддером (--stub).
+#   ВАЖНО (Intel Mac, D27): последняя torch с колёсами macosx x86_64 — 2.2.2 (python 3.8–3.12).
+# pip install torch==2.2.2 open_clip-torch
+# Без них работают CLI/веб со stub-эмбеддером (--stub).
 # Опционально — удаление фона (preprocess.rembg=true):
 #   rembg[cpu]

@@ -20,6 +20,7 @@
 ## Wildberries (наблюдения от 2026-12-17)
 - Прямой curl страницы каталога `wildberries.ru/catalog/zdorove/ozdorovlenie/tags/asdama`: **HTTP 498** (антибот).
 - Search API (`search.wb.ru/exactmatch/...`): пустой ответ «голым» запросом, **403 с браузерным UA** из Python.
+- **Реальные эндпоинты каталога (факт HAR-дампа от 2026-12-17)**: страница WB грузит товары со **своего же домена** через `www.wildberries.ru/__internal/u-search/exactmatch/ru/common/v18/search` (товары в корневом `products`, у каждого `id/brand/name/pics/entity`; запрос тега — `query=асдама`, **кириллицей**) и `__internal/catalog/menu/v12/api` (дерево категорий, узлы имеют числовой id+name — не товары!). `catalog.wb.ru` в трафике не появился вовсе. Следствия: перехват расширения обязан включать `wildberries.ru/__internal/` (сделано в collect_core.js); `build_db.py` бракует узлы меню по отсутствию brand/pics/entity (`_looks_like_product`).
 - `card.wb.ru` из Python с браузерным UA: **403** — полные JSON карточек только пассивно через расширение («быстрый просмотр», D12).
 - **Фото-CDN ПРОВЕРЕН — открыт, без антибота** (200 из curl без заголовков):
   - Формула: `vol = nmID // 100000`, `part = nmID // 1000` (подтверждена на живых товарах ASDAMA + форум WB API dev.wildberries.ru).

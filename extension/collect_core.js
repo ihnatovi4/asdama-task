@@ -7,7 +7,10 @@
   'use strict';
 
   // Пассивный перехват только этих хостов: ответы, которые страница WB сама грузит.
-  const CAPTURE_HOSTS = /catalog\.wb\.ru|card\.wb\.ru/;
+  // Факт с реального дампа 2026-12-17: каталог и поиск WB грузятся со своего же
+  // домена через /__internal/ (u-search/exactmatch, catalog/menu) — catalog.wb.ru
+  // остаётся для старых потоков, card.wb.ru — «быстрый просмотр» (D12).
+  const CAPTURE_HOSTS = /catalog\.wb\.ru|card\.wb\.ru|wildberries\.ru\/__internal\//;
 
   function urlToString(arg) {
     if (typeof arg === 'string') return arg;
@@ -33,10 +36,12 @@
     });
   }
 
-  // Фильтр «только ASDAMA»: либо страница-источник сама тег asdama,
-  // либо в выдаче есть бренд/поставщик с этим словом (бренд на WB: «ASDAMA 3D»).
+  // Фильтр «только ASDAMA»: либо страница-источник сама тег asdama (латиницей
+  // или кириллицей — реальный запрос тега: query=асдама), либо в выдаче есть
+  // бренд/поставщик с этим словом (бренд на WB: «ASDAMA 3D»).
   function isAsdama(url, json) {
-    if (String(url || '').toLowerCase().includes('asdama')) return true;
+    const u = String(url || '').toLowerCase();
+    if (u.includes('asdama') || u.includes('асдама')) return true;
     const products = json && Array.isArray(json.products) ? json.products : [];
     return products.some((p) => {
       if (!p || typeof p !== 'object') return false;

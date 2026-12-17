@@ -6,11 +6,15 @@ const WBCollect = require('../extension/collect_core.js');
 
 const product = (id, name = 'Игрушка', extra = {}) => ({ id, name, brand: 'ASDAMA 3D', ...extra });
 
-test('shouldCapture: только хосты catalog.wb.ru и card.wb.ru', () => {
+test('shouldCapture: catalog.wb.ru, card.wb.ru и реальные __internal эндпоинты WB', () => {
   assert.equal(WBCollect.shouldCapture('https://catalog.wb.ru/catalog/zdorove/v2/tags/asdama?appType=1'), true);
   assert.equal(WBCollect.shouldCapture('https://card.wb.ru/cards/v2/detail?nm=1215798991'), true);
+  // факт с HAR-дампа 2026-12-17: поиск/каталог грузятся с домена страницы
+  assert.equal(WBCollect.shouldCapture('https://www.wildberries.ru/__internal/u-search/exactmatch/ru/common/v18/search?query=асдама'), true);
+  assert.equal(WBCollect.shouldCapture('https://www.wildberries.ru/__internal/catalog/menu/v12/api?id=131289'), true);
   assert.equal(WBCollect.shouldCapture('https://search.wb.ru/exactmatch/ru/common/v5/search?query=x'), false);
   assert.equal(WBCollect.shouldCapture('https://mns-basket-cdn-02.geobasket.net/vol12157/x/1.webp'), false);
+  assert.equal(WBCollect.shouldCapture('https://a.wb.ru/metrics?x=1'), false);
   assert.equal(WBCollect.shouldCapture(''), false);
   assert.equal(WBCollect.shouldCapture(null), false);
 });
@@ -35,11 +39,14 @@ test('looksLikeCatalogJson: утиная проверка формы', () => {
   assert.equal(WBCollect.looksLikeCatalogJson({ products: [{ nmID: 5, name: 'y' }] }), true);
 });
 
-test('isAsdama: URL с тегом или бренд/поставщик', () => {
+test('isAsdama: URL с тегом (латиница/кириллица) или бренд/поставщик', () => {
   const foreign = { products: [product(1, 'x', { brand: 'ДругойБренд' })] };
   const asdamaBrand = { products: [product(1, 'x', { brand: 'ASDAMA 3D' })] };
   const asdamaSupplier = { products: [product(1, 'x', { brand: 'Zzz', supplierName: 'ASDAMA shop' })] };
   assert.equal(WBCollect.isAsdama('https://catalog.wb.ru/.../tags/asdama?x=1', foreign), true);
+  // реальный запрос тега: query=асдама (кириллицей), латиницы в URL нет
+  assert.equal(WBCollect.isAsdama('https://www.wildberries.ru/__internal/u-search/v18/search?query=%D0%B0%D1%81%D0%B4%D0%B0%D0%BC%D0%B0&x=1', foreign), false);
+  assert.equal(WBCollect.isAsdama('https://www.wildberries.ru/__internal/u-search/v18/search?query=асдама&x=1', foreign), true);
   assert.equal(WBCollect.isAsdama('https://catalog.wb.ru/v2?x=1', asdamaBrand), true);
   assert.equal(WBCollect.isAsdama('https://catalog.wb.ru/v2?x=1', asdamaSupplier), true);
   assert.equal(WBCollect.isAsdama('https://catalog.wb.ru/v2?x=1', foreign), false);

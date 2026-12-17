@@ -35,10 +35,9 @@ UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML,
 def extract_products_from_dump(obj):
     """Достаёт сырые товары из дампа любого канала.
 
-    Принимает: полный дамп со schema «asdama-wb-dump», голый массив товаров
-    или объект с ключом products (как отдаёт каталог WB). Возвращает
-    {id: {"id": ..., "raw": ..., "capturedAt": ..., "pageUrl": ...}}.
-    Политика дедупа та же, что в расширении: первый выигрыш.
+    Принимает: полный дамп со schema «asdama-wb-dump», голый массив товаров,
+    объект с ключом products (как отдаёт каталог WB) или {"data": {"products": [...]}}.
+    Возвращает список {id, raw, ts, src}. Политика дедупа — на уровне load_dumps.
     """
     if isinstance(obj, dict) and obj.get("schema") == "asdama-wb-dump" and isinstance(obj.get("products"), list):
         page_url = obj.get("pageUrl")
@@ -55,6 +54,8 @@ def extract_products_from_dump(obj):
                 if isinstance(pid, int):
                     items.append({"id": pid, "raw": p, "ts": None, "src": None})
         return items
+    if isinstance(obj, dict) and isinstance(obj.get("data"), dict) and isinstance(obj["data"].get("products"), list):
+        return extract_products_from_dump({"products": obj["data"]["products"]})
     if isinstance(obj, dict) and isinstance(obj.get("products"), list):
         return extract_products_from_dump({"schema": "asdama-wb-dump", "products": [
             {"id": (p.get("id") if isinstance(p.get("id"), int) else p.get("nmID")), "raw": p}
@@ -63,30 +64,75 @@ def extract_products_from_dump(obj):
     return []
 
 
+def iter_har_json(path):
+    """HAR-файл (дамп сетевой активности DevTools) → пары (url, распарсенный JSON).
+
+    Канал сбора наравне с расширением/сниппетом: открыть страницу, досмотреть
+    каталог, «Save all as HAR»; здесь из дампа достаются только JSON-ответы
+    с товарами, остальное игнорируется.
+    """
+    with open(path, "r", encoding="utf-8") as f:
+        har = json.load(f)
+    for entry in har.get("log", {}).get("entries", []):
+        content = (entry.get("response") or {}).get("content") or {}
+        body = content.get("text") or ""
+        if not body:
+            continue
+        try:
+            obj = json.loads(body)
+        except (ValueError, TypeError):
+            continue  # не JSON (css/js/картинки) — норм для HAR
+        url = ((entry.get("request") or {}).get("url")) or ""
+        yield url, obj
+
+
 def load_dumps(paths):
-    """Сливает несколько дампов с дедупом по id. Возвращает (map, [файлы])."""
+    """Сливает несколько дампов (файлы JSON или .har) с дедупом по id.
+
+    Возвращает (map, [файлы]).
+    """
     products = {}
     files = []
     for path in paths:
-        with open(path, "r", encoding="utf-8") as f:
-            obj = json.load(f)
-        items = extract_products_from_dump(obj)
+        if path.lower().endswith(".har"):
+            items = []
+            for url, obj in iter_har_json(path):
+                for it in extract_products_from_dump(obj):
+                    it["src"] = it["src"] or url
+                    items.append(it)
+            print(f"  {os.path.basename(path)} (har): {len(items)} товаров из всех ответов")
+        else:
+            with open(path, "r", encoding="utf-8") as f:
+                obj = json.load(f)
+            items = extract_products_from_dump(obj)
+            print(f"  {os.path.basename(path)}: {len(items)} товаров")
         added = 0
         for it in items:
             if it["id"] not in products:
                 products[it["id"]] = it
                 added += 1
         files.append(os.path.basename(path))
-        print(f"  {os.path.basename(path)}: {len(items)} товаров, новых {added}")
+        print(f"    новых из файла: {added}, всего уникальных: {len(products)}")
     return products, files
 
 
 # ---------------------------------------------------------------- нормализация
 
+def _looks_like_product(raw):
+    """Отличаем товарную карточку от прочих записей с числовым id и названием
+    (например, узлы меню каталога из __internal/catalog/menu, замечено на
+    реальном дампе 2026-12-17). У товара есть бренд, pics или entity=product."""
+    if not isinstance(raw, dict):
+        return False
+    if "nodes" in raw or "childrenOnly" in raw:
+        return False
+    return bool(raw.get("brand")) or isinstance(raw.get("pics"), int) or raw.get("entity") == "product"
+
+
 def normalize_products(products):
     """Сырьё → нормализованные карточки. Название берём из каталога как есть (ТЗ).
 
-    Бракуем товары без числового id и без непустого названия.
+    Бракуем товары без числового id, без непустого названия и не-товары (узлы меню).
     """
     out = []
     skipped = 0
@@ -94,7 +140,7 @@ def normalize_products(products):
         it = products[pid]
         raw = it["raw"] or {}
         name = raw.get("name")
-        if not isinstance(name, str) or not name.strip():
+        if not isinstance(name, str) or not name.strip() or not _looks_like_product(raw):
             skipped += 1
             continue
         out.append({

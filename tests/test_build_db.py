@@ -43,6 +43,34 @@ def test_extract_bare_list_and_catalog_shape():
     assert build_db.extract_products_from_dump("garbage") == []
 
 
+def test_extract_search_api_shape():
+    """Реальный формат WB-поиска: товары в корне products или в data.products."""
+    root = {"products": [{"id": 1215798991, "name": "x", "brand": "ASDAMA 3D", "pics": 5}]}
+    assert [it["id"] for it in build_db.extract_products_from_dump(root)] == [1215798991]
+    nested = {"data": {"products": [{"id": 2273134916, "name": "y"}], "filters": []}}
+    assert [it["id"] for it in build_db.extract_products_from_dump(nested)] == [2273134916]
+
+
+def test_load_dumps_har(tmp_path):
+    """HAR-дамп (Save all as HAR из DevTools) — полноценный канал сбора."""
+    product = {"id": 333, "name": "Товар из har", "brand": "ASDAMA 3D", "pics": 2}
+    har = {"log": {"entries": [
+        {"request": {"url": "https://www.wildberries.ru/page"}, "response": {"content": {"mimeType": "text/html", "text": "<html>"}}},
+        {"request": {"url": "https://www.wildberries.ru/__internal/u-search/v18/search?query=асдама"},
+         "response": {"content": {"mimeType": "text/plain", "text": json.dumps({"products": [product]})}}},
+        {"request": {"url": "https://www.wildberries.ru/__internal/u-search/v18/search?page=2"},
+         "response": {"content": {"mimeType": "application/json", "text": json.dumps({"data": {"products": [{"id": 444, "name": "Второй"}]}})}}},
+        {"request": {"url": "https://static-basket-01.wbbasket.ru/x.js"}, "response": {"content": {"text": "not json {"}}},
+    ]}}
+    har_path = tmp_path / "dump.har"
+    har_path.write_text(json.dumps(har), encoding="utf-8")
+    products, files = build_db.load_dumps([str(har_path)])
+    assert files == ["dump.har"]
+    assert set(products) == {333, 444}
+    assert products[333]["raw"]["brand"] == "ASDAMA 3D"
+    assert "__internal" in products[333]["src"]  # источник — URL запроса
+
+
 def test_normalize_drops_nameless():
     products = {
         1: {"id": 1, "raw": {"id": 1, "name": "Игрушка Doors", "brand": "ASDAMA 3D", "pics": 3}},
@@ -62,8 +90,8 @@ def test_normalize_drops_nameless():
 
 def test_normalize_strips_and_sorts():
     products = {
-        30: {"id": 30, "raw": {"id": 30, "name": "  Пробелы  "}},
-        10: {"id": 10, "raw": {"id": 10, "name": "X"}},
+        30: {"id": 30, "raw": {"id": 30, "name": "  Пробелы  ", "brand": "ASDAMA 3D"}},
+        10: {"id": 10, "raw": {"id": 10, "name": "X", "pics": 3}},
     }
     out, _ = build_db.normalize_products(products)
     assert [p["id"] for p in out] == [10, 30]
@@ -199,3 +227,15 @@ def test_catalog_write_end_to_end(tmp_path, monkeypatch):
     assert p111["photos"][0]["file"] == os.path.join("photos", "111", "big_1.webp")
     p222 = cat["products"][1]
     assert p222["photos"] == []  # фото нет, но товар в базе (проверим отчёт)
+
+
+def test_normalize_drops_menu_nodes():
+    """Узлы меню каталога (числовой id + name, но не товар) бракуются."""
+    products = {
+        481: {"id": 481, "raw": {"id": 481, "name": "Игрушки", "url": "x", "childrenOnly": False, "nodes": []}},
+        1215798991: {"id": 1215798991, "raw": {"id": 1215798991, "name": "Игрушка", "brand": "ASDAMA 3D", "pics": 5}},
+        999: {"id": 999, "raw": {"id": 999, "name": "Без признаков товара"}},
+    }
+    out, skipped = build_db.normalize_products(products)
+    assert [p["id"] for p in out] == [1215798991]
+    assert skipped == 2
