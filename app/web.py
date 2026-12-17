@@ -63,6 +63,27 @@ def create_app(cfg=None, service=None, config_path=None, base_cmd=None):
     def stats():
         return svc.stats()
 
+    @app.get("/api/products")
+    def products(q: str = ""):
+        """Список товаров каталога для вкладки «Товары»: фильтр по названию
+        И артикулу одним запросом (подстрока, без учёта регистра)."""
+        catalog_products = svc.catalog["products"] if svc.catalog else []
+        ql = (q or "").strip().lower()
+        items = []
+        for p in catalog_products:
+            if ql and ql not in p["name"].lower() and ql not in str(p["id"]):
+                continue
+            photos = p.get("photos", [])
+            items.append({
+                "id": p["id"],
+                "name": p["name"],
+                "brand": p.get("brand"),
+                "wb_url": p.get("wb_url"),
+                "photos_count": len(photos),
+                "thumb": "/" + photos[0]["file"] if photos else None,
+            })
+        return {"total": len(items), "total_all": len(catalog_products), "products": items[:300]}
+
     @app.post("/api/search")
     def search(file: UploadFile = File(...)):
         if not svc.ready():

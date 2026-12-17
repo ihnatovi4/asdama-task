@@ -20,7 +20,9 @@ document.querySelectorAll('.tab').forEach((btn) => {
   btn.addEventListener('click', () => {
     document.querySelectorAll('.tab').forEach((b) => b.classList.toggle('active', b === btn));
     document.querySelectorAll('.tab-page').forEach((p) => { p.hidden = p.id !== 'tab-' + btn.dataset.tab; });
-    if (btn.dataset.tab === 'admin') { refreshIndexTab(); refreshConfig(); }
+    if (btn.dataset.tab === 'db') refreshIndexTab();
+    if (btn.dataset.tab === 'products') refreshProducts();
+    if (btn.dataset.tab === 'settings') refreshConfig();
   });
 });
 
@@ -295,6 +297,41 @@ function renderGarbageReport(report) {
       suspicious.slice(0, 60).map((x) => thumb(x, 'sim ' + x.max_sim.toFixed(2))).join('') + '</div>';
   }
   el.innerHTML = html;
+}
+
+/* ================= товары: таблица с поиском ================= */
+
+let productTimer = null;
+
+$('productSearch').addEventListener('input', () => {
+  clearTimeout(productTimer);
+  productTimer = setTimeout(refreshProducts, 250);
+});
+
+async function refreshProducts() {
+  const q = $('productSearch').value.trim();
+  let r;
+  try {
+    r = await (await fetch('/api/products?q=' + encodeURIComponent(q))).json();
+  } catch (e) {
+    return;
+  }
+  $('productCount').textContent = 'найдено: ' + r.total + ' из ' + r.total_all;
+  const body = $('productsBody');
+  if (!r.products.length) {
+    body.innerHTML = '<tr><td colspan="6" class="meta">ничего не найдено</td></tr>';
+    return;
+  }
+  body.innerHTML = r.products.map((p) =>
+    '<tr>' +
+    '<td>' + (p.thumb ? '<img class="row-thumb" src="' + p.thumb + '" loading="lazy" alt="">' : '—') + '</td>' +
+    '<td class="mono">' + p.id + '</td>' +
+    '<td>' + escapeHtml(p.name) + '</td>' +
+    '<td>' + escapeHtml(p.brand || '—') + '</td>' +
+    '<td>' + p.photos_count + '</td>' +
+    '<td><a href="' + p.wb_url + '" target="_blank" rel="noopener">WB ↗</a></td>' +
+    '</tr>'
+  ).join('');
 }
 
 /* ================= сбор базы из дампов (build_db) ================= */

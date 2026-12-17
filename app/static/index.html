@@ -17,7 +17,9 @@
 
   <nav class="tabs">
     <button class="tab active" data-tab="search">Поиск</button>
-    <button class="tab" data-tab="admin">Индексация и настройки</button>
+    <button class="tab" data-tab="db">База данных</button>
+    <button class="tab" data-tab="products">Товары</button>
+    <button class="tab" data-tab="settings">Настройки</button>
   </nav>
 
   <main>
@@ -54,10 +56,10 @@
       <section id="results"></section>
     </section>
 
-    <!-- ================= вкладка «Индексация и настройки» ================= -->
-    <section id="tab-admin" class="tab-page" hidden>
+    <!-- ================= вкладка «База данных» ================= -->
+    <section id="tab-db" class="tab-page" hidden>
       <div class="card">
-        <h2>Индексация</h2>
+        <h2>База данных</h2>
         <div id="indexStats" class="index-stats">—</div>
         <div id="staleWarn" class="warn-msg" hidden>
           Параметры модели/предобработки изменились после сборки индекса — нужна переиндексация.
@@ -80,17 +82,42 @@
           <span id="baseProgressText">…</span>
         </div>
         <pre id="baseLog" class="log-box" hidden></pre>
-        <h3>Сбор данных: расширение → сервер</h3>
+        <h3>Отчёт фильтра мусора (D16)</h3>
+        <div id="garbageReport" class="garbage-report">Индексация ещё не запускалась в этой сессии.</div>
+      </div>
+
+      <div class="card">
+        <h3 style="margin-top:0">Сбор данных: расширение → сервер</h3>
         <div class="ingest-row">
           <span>Вставьте в popup расширения («адрес приёма») и нажмите «Отправить на сервер»:</span>
           <code id="ingestAddr">…</code>
           <button id="copyIngest" class="mini">Копировать</button>
         </div>
         <div id="ingestSaved" class="meta"></div>
-        <h3>Отчёт фильтра мусора (D16)</h3>
-        <div id="garbageReport" class="garbage-report">Индексация ещё не запускалась в этой сессии.</div>
       </div>
+    </section>
 
+    <!-- ================= вкладка «Товары» ================= -->
+    <section id="tab-products" class="tab-page" hidden>
+      <div class="card">
+        <div class="row">
+          <input type="text" id="productSearch" class="search-input"
+                 placeholder="Поиск по названию или артикулу…">
+          <span id="productCount" class="meta"></span>
+        </div>
+        <table class="products-table">
+          <thead>
+            <tr><th></th><th>артикул</th><th>название</th><th>бренд</th><th>фото</th><th></th></tr>
+          </thead>
+          <tbody id="productsBody">
+            <tr><td colspan="6" class="meta">загрузка…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ================= вкладка «Настройки» ================= -->
+    <section id="tab-settings" class="tab-page" hidden>
       <div class="card">
         <h2>Настройки сравнения</h2>
         <div class="settings-grid">
@@ -104,7 +131,9 @@
           <button id="saveCfg" class="primary">Сохранить по умолчанию</button>
         </div>
         <div id="cfgStatus" class="meta"></div>
+      </div>
 
+      <div class="card">
         <h2>Предобработка <span class="meta">(изменение требует переиндексации)</span></h2>
         <div class="settings-grid">
           <label>Размер входа модели <input type="number" id="cfg_input_size" step="32" min="64" max="512"></label>
@@ -113,7 +142,7 @@
         <div class="row">
           <button id="applyPrep">Применить предобработку</button>
         </div>
-        <div id="prepWarn" class="warn-msg" hidden>Параметры предобработки изменились — индекс устарел, нужна переиндексация (вкладка выше).</div>
+        <div id="prepWarn" class="warn-msg" hidden>Параметры предобработки изменились — индекс устарел, нужна переиндексация (вкладка «База данных»).</div>
         <div id="prepStatus" class="meta"></div>
       </div>
     </section>

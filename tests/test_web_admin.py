@@ -175,3 +175,23 @@ def test_base_job_reports_failure(tmp_path):
         time.sleep(0.05)
     assert b["error"] and "2" in b["error"]
     assert b["index_started"] is False  # упавшая сборка не запускает переиндексацию
+
+
+def test_products_endpoint_filter(tmp_path):
+    """Вкладка «Товары»: список + фильтр по названию И артикулу одним инпутом."""
+    client, svc, photos, _ = build_client(tmp_path)
+    # все товары
+    r = client.get("/api/products").json()
+    assert r["total_all"] == 2 and r["total"] == 2
+    names = {p["name"] for p in r["products"]}
+    assert names == {"Игрушка 111", "Игрушка 222"}
+    assert r["products"][0]["thumb"].startswith("/photos/")
+    assert r["products"][0]["wb_url"].endswith("/detail.aspx")
+    # фильтр по названию
+    r2 = client.get("/api/products?q=222").json()
+    assert r2["total"] == 1 and r2["products"][0]["id"] == 222
+    # фильтр по артикулу (число в строке)
+    r3 = client.get("/api/products?q=Игрушка 1").json()
+    assert {p["id"] for p in r3["products"]} == {111}
+    # без результатов
+    assert client.get("/api/products?q=абракадабра").json()["total"] == 0
