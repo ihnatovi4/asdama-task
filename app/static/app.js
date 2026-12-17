@@ -322,7 +322,9 @@ async function refreshProducts() {
   let r;
   try {
     r = await (await fetch('/api/products?q=' + encodeURIComponent(q))).json();
+    if (typeof r.total !== 'number') throw new Error('bad response');
   } catch (e) {
+    $('productCount').textContent = 'ошибка загрузки списка';
     return;
   }
   $('productCount').textContent = 'найдено: ' + r.total + ' из ' + r.total_all;
