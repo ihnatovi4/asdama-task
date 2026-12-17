@@ -76,7 +76,16 @@ function renderVerdict(res) {
 }
 
 function resultCard(it) {
-  const matched = (it.photos || []).find((p) => p.i === it.matched_photo_i) || it.photos[0];
+  const matched = it.matched_photo_i
+    ? ((it.photos || []).find((p) => p.i === it.matched_photo_i) || it.photos[0])
+    : it.photos[0];
+  const matchedLine = it.matched_photo_i
+    ? 'совпало с фото №' + it.matched_photo_i
+    : 'агрегация: прототип товара';
+  const prepBlock = it.prepared_card_uri
+    ? '<div class="prep-block"><img class="prep" src="' + it.prepared_card_uri + '" alt="подготовленное">' +
+      '<span>так «видит» модель</span></div>'
+    : '';
   const div = document.createElement('div');
   div.className = 'card result-card';
   div.innerHTML =
@@ -87,10 +96,8 @@ function resultCard(it) {
     '<a href="' + it.wb_url + '" target="_blank" rel="noopener">открыть на Wildberries ↗</a></div>' +
     '<div class="conf-bar"><div style="width:' + it.confidence_pct + '%"></div></div>' +
     '<div class="conf-label">сходство ' + fmtPct(it.score) + '</div>' +
-    '<div class="prep-block">' +
-    '<img class="prep" src="' + it.prepared_card_uri + '" alt="подготовленное">' +
-    '<span>так «видит» модель</span></div>' +
-    '<div class="matched">совпало с фото №' + it.matched_photo_i + '</div>' +
+    prepBlock +
+    '<div class="matched">' + matchedLine + '</div>' +
     '</div>';
   return div;
 }

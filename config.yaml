@@ -27,5 +27,8 @@ preprocess:
   rembg_model: u2net
 
 # Модель-эмбеддер (D2/D18), подключаемая; финальный выбор — после eval (день 2)
+index:
+  aggregation: max          # max | prototype (D31: прототип проверен — max держит top-3)
+
 model:
   name: marqo-ecommerce-embeddings-B

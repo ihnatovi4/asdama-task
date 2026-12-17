@@ -6,6 +6,8 @@ import io
 import os
 import time
 
+import numpy as np
+
 from . import decision, index as index_mod, preprocess
 from .config import load_config
 from .embedder import get_embedder
@@ -29,6 +31,9 @@ class SearchService:
         self.meta = None
         self.catalog = None
         self.suspicious_keys = set()
+        self.prototype_mode = False
+        self.prototype_matrix = None
+        self.prototype_pids = None
 
     # ---------- индексация ----------
 
@@ -43,6 +48,7 @@ class SearchService:
         self.matrix, self.meta = index_mod.build_index(
             self.cfg, os.path.join(self.data_dir, "catalog.json"),
             self.embedder, data_dir=self.data_dir, progress=progress)
+        self._build_prototypes()
         return self.meta
 
     def load_index(self):
@@ -54,7 +60,44 @@ class SearchService:
         self.suspicious_keys = {
             (s["product_id"], s["photo_i"]) for s in self.meta.get("garbage", {}).get("suspicious", [])
         }
+        self._build_prototypes()
         return self.meta
+
+    def _build_prototypes(self):
+        """Режим агрегации «prototype» (эксперимент D31): вектор товара =
+        среднее его фото-векторов (L2-нормализованное). Считается на лету при
+        загрузке индекса, переиндексация не требуется."""
+        self.prototype_mode = self.cfg.get("index", {}).get("aggregation") == "prototype"
+        if not self.prototype_mode:
+            self.prototype_matrix = None
+            self.prototype_pids = None
+            return
+        by_pid = {}
+        for row, it in enumerate(self.meta["items"]):
+            by_pid.setdefault(it["product_id"], []).append(self.matrix[row])
+        self.prototype_pids = sorted(by_pid)
+        mat = np.stack([
+            (lambda v: v / (np.linalg.norm(v) + 1e-9))(np.mean(by_pid[pid], axis=0))
+            for pid in self.prototype_pids
+        ])
+        self.prototype_matrix = mat.astype(np.float32)
+
+    def _rank(self, vec, top_k):
+        """Ранжирование товаров по вектору запроса с учётом режима агрегации.
+        Возвращает (ranked, n_rows): ranked = [{product_id, score,
+        matched_photo_i, file, query_i}] для top_k."""
+        import numpy as _np
+        if self.prototype_mode:
+            sims = self.prototype_matrix @ _np.asarray(vec, dtype=_np.float32)
+            order = _np.argsort(-sims)[:top_k]
+            ranked = []
+            for i in order:
+                pid = self.prototype_pids[i]
+                ranked.append({"product_id": pid, "score": float(sims[i]),
+                               "matched_photo_i": None, "file": None, "query_i": 0})
+            return ranked, len(self.prototype_pids)
+        ranked, n_rows = index_mod.search_index(vec, self.matrix, self.meta, top_k=top_k)
+        return ranked, n_rows
 
     def ready(self):
         return self.matrix is not None
@@ -105,9 +148,7 @@ class SearchService:
         yield from stage("эмбеддинг")
 
         t1 = time.time()
-        ranked, n_rows = index_mod.search_index(
-            vec, self.matrix, self.meta,
-            top_k=max(3, int(self.cfg.get("decision", {}).get("top_k", 3))))
+        ranked, n_rows = self._rank(vec, max(3, int(self.cfg.get("decision", {}).get("top_k", 3))))
         compare_ms = (time.time() - t1) * 1000
         yield from stage("сравнение",
                          compared={"rows": int(n_rows), "products": self.meta["num_products"],
@@ -151,9 +192,8 @@ class SearchService:
             prepared = preprocess.preprocess(data, self.cfg.get("preprocess", {}))
             vec = self.embedder.embed_batch([prepared])[0]
             prepared_uris.append(image_to_data_uri(prepared))
-            ranked, n_rows = index_mod.search_index(
-                vec, self.matrix, self.meta,
-                top_k=max(3, int(self.cfg.get("decision", {}).get("top_k", 3))))
+            ranked, n_rows = self._rank(
+                vec, max(3, int(self.cfg.get("decision", {}).get("top_k", 3))))
             for r in ranked:
                 cur = merged.get(r["product_id"])
                 if cur is None or r["score"] > cur["score"]:
@@ -229,6 +269,7 @@ class SearchService:
                 "products": self.meta["num_products"],
                 "ms": round(compare_ms, 1),
             },
+            "aggregation": "prototype" if self.prototype_mode else "max",
             "prepared_query": prepared_uris[best_q] if prepared_uris else None,
             "prepared_query_all": prepared_uris,
             "model": self.meta["model"],

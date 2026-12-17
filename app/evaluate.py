@@ -36,7 +36,8 @@ def collect_photos(eval_dir):
 
 def collect_rows(svc, eval_dir, log=print):
     """Прогон всех eval-фото через конвейер один раз. Возвращает строки:
-    {file, expected, in_base, ranked (top TOPK_RAW), preprocess_ms, embed_ms}."""
+    {file, expected, in_base, ranked (top TOPK_RAW), preprocess_ms, embed_ms}.
+    Ранжирование через svc._rank — учитывает режим агрегации (max/prototype)."""
     rows = []
     files = collect_photos(eval_dir)
     log("фото: %d" % len(files))
@@ -50,7 +51,7 @@ def collect_rows(svc, eval_dir, log=print):
         t1 = time.time()
         vec = svc.embedder.embed_batch([prepared])[0]
         t2 = time.time()
-        ranked, _ = index_mod.search_index(vec, svc.matrix, svc.meta, top_k=TOPK_RAW)
+        ranked, _ = svc._rank(vec, TOPK_RAW)
         expected = parse_expected_id(fname)
         rows.append({
             "file": fname,

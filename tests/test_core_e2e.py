@@ -230,3 +230,27 @@ def test_search_multi_merges_evidence(tmp_path):
     # превращать не-совпадение в совпадение (max не суммирует)
     res3 = svc.search_multi_bytes([make_photo((7, 8, 9)), make_photo((10, 11, 12))])
     assert res3["verdict"] == "not_found"
+
+
+def test_prototype_aggregation_mode(tmp_path):
+    """Режим агрегации «prototype» (D31): вектор товара = среднее фото;
+    переключается конфигом без переиндексации, поиск и вердикты работают."""
+    data_dir, cfg_path, photos = setup_catalog(tmp_path)
+    cfg = load_config(cfg_path)
+    svc = SearchService(cfg, stub=True, data_dir=data_dir)
+    svc.build_index()
+    assert not svc.prototype_mode
+
+    res = svc.search_bytes(photos[222][0])
+    assert res["verdict"] == "exact" and res["aggregation"] == "max"
+
+    # переключение на прототипы — только конфиг, переиндексация не нужна
+    cfg["index"] = {"aggregation": "prototype"}
+    svc._build_prototypes()
+    res2 = svc.search_bytes(photos[222][0])
+    assert res2["aggregation"] == "prototype"
+    assert res2["items"][0]["product_id"] == 222
+    assert res2["items"][0]["matched_photo_i"] is None  # прототип: конкретное фото не выделяется
+    # постороннее фото → не найдено (max-поведение улик не искажается)
+    res3 = svc.search_bytes(make_photo((2, 3, 4)))
+    assert res3["verdict"] == "not_found"
