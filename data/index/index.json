@@ -1,7 +1,7 @@
 {
   "schema": "asdama-index",
   "version": 1,
-  "builtAt": "2026-12-18T00:09:22+0300",
+  "builtAt": "2026-12-18T00:20:04+0300",
   "model": "hf-hub:Marqo/marqo-ecommerce-embeddings-B",
   "pipeline_hash": "702939129b1ea0da",
   "dim": 768,
