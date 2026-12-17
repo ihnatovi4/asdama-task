@@ -78,8 +78,14 @@ def preprocess(data, cfg):
     """Байты фото → «подготовленная картинка» (PIL RGB, квадрат input_size).
 
     cfg — секция preprocess из конфига. Данные для UI — сам PIL-объект.
+    crop_top — срез верхней доли кадра: у инфографик WB текст живёт сверху,
+    срез снижает его вес в эмбеддинге (замер на живой базе, D30).
     """
     img = load_image(data)
+    cut = float(cfg.get("crop_top", 0) or 0)
+    if cut > 0:
+        w, h = img.size
+        img = img.crop((0, int(h * cut), w, h))
     if cfg.get("rembg"):
         img = remove_background(img, cfg.get("rembg_model", "u2net"))
         img = img.convert("RGB")

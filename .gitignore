@@ -15,3 +15,4 @@ eval/photos/
 
 # система
 .DS_Store
+eval/report*.json

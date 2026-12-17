@@ -96,20 +96,32 @@ class OpenClipEmbedder(Embedder):
 
 
 class TimmEmbedder(Embedder):
-    """timm + torch (DINOv2). Аналогично: только нормализация от модели."""
+    """timm + torch (DINOv2). Аналогично: только нормализация от модели.
 
-    def __init__(self, model_id, device="cpu"):
+    img_size — размер входа конвейера (224): DINOv2 у timm штатно 518,
+    поэтому модель создаётся с интерполяцией pos-embeddings под наш размер,
+    иначе все модели бенчмарка должны были бы работать на разных конвейерах.
+    """
+
+    def __init__(self, model_id, device="cpu", img_size=None):
         import torch
         import timm
         from timm.data import resolve_model_data_config
 
         self._torch = torch
         self.name = model_id
-        self.model = timm.create_model(model_id, pretrained=True, num_classes=0).eval().to(device)
+        kwargs = {"num_classes": 0}
+        if img_size:
+            kwargs["img_size"] = int(img_size)
+        try:
+            self.model = timm.create_model(model_id, pretrained=True, **kwargs).eval().to(device)
+        except TypeError:  # архитектура не принимает img_size
+            self.model = timm.create_model(model_id, pretrained=True, num_classes=0).eval().to(device)
         cfg = resolve_model_data_config(self.model)
         self.mean = np.asarray(cfg["mean"], dtype=np.float32).reshape(1, 1, 3)
         self.std = np.asarray(cfg["std"], dtype=np.float32).reshape(1, 1, 3)
-        self.input_size = int(cfg["input_size"][-1])
+        # фактический вход задаёт наш конвейер; timm-дефолт не трогаем
+        self.input_size = int(img_size) if img_size else int(cfg["input_size"][-1])
         self.device = device
         self.dim = int(self.model.embed_dim)
 
@@ -130,11 +142,12 @@ class TimmEmbedder(Embedder):
 def get_embedder(cfg, stub=False):
     """Фабрика эмбеддера. stub=True или model.name='stub' → детерминированная заглушка."""
     name = (cfg.get("model") or {}).get("name", "stub")
+    input_size = int((cfg.get("preprocess") or {}).get("input_size", 224))
     if stub or name == "stub":
         return StubEmbedder()
     if name in MODEL_REPOS:
         if "dinov2" in name:
-            return TimmEmbedder(MODEL_REPOS[name])
+            return TimmEmbedder(MODEL_REPOS[name], img_size=input_size)
         return OpenClipEmbedder(MODEL_REPOS[name])
     # неизвестное имя трактуем как hf-hub идентификатор open_clip
     return OpenClipEmbedder(name if "/" in name else "hf-hub:" + name)
