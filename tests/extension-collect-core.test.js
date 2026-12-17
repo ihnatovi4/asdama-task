@@ -1,0 +1,106 @@
+/* Тесты чистой логики сбора (collect_core.js) — node:test, без npm (D9). */
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert');
+const WBCollect = require('../extension/collect_core.js');
+
+const product = (id, name = 'Игрушка', extra = {}) => ({ id, name, brand: 'ASDAMA 3D', ...extra });
+
+test('shouldCapture: только хосты catalog.wb.ru и card.wb.ru', () => {
+  assert.equal(WBCollect.shouldCapture('https://catalog.wb.ru/catalog/zdorove/v2/tags/asdama?appType=1'), true);
+  assert.equal(WBCollect.shouldCapture('https://card.wb.ru/cards/v2/detail?nm=1215798991'), true);
+  assert.equal(WBCollect.shouldCapture('https://search.wb.ru/exactmatch/ru/common/v5/search?query=x'), false);
+  assert.equal(WBCollect.shouldCapture('https://mns-basket-cdn-02.geobasket.net/vol12157/x/1.webp'), false);
+  assert.equal(WBCollect.shouldCapture(''), false);
+  assert.equal(WBCollect.shouldCapture(null), false);
+});
+
+test('shouldCapture принимает Request-объект с полем url', () => {
+  assert.equal(WBCollect.shouldCapture({ url: 'https://catalog.wb.ru/v2?x=1' }), true);
+  assert.equal(WBCollect.urlToString('https://a.b/c'), 'https://a.b/c');
+  assert.equal(WBCollect.urlToString({ url: 'https://catalog.wb.ru/x' }), 'https://catalog.wb.ru/x');
+  assert.equal(WBCollect.urlToString(undefined), '');
+});
+
+test('looksLikeCatalogJson: утиная проверка формы', () => {
+  const good = { products: [product(1), product(2), product(3)] };
+  assert.equal(WBCollect.looksLikeCatalogJson(good), true);
+  assert.equal(WBCollect.looksLikeCatalogJson({ products: [] }), false);
+  assert.equal(WBCollect.looksLikeCatalogJson({ products: [{ id: 'str', name: 'x' }] }), false);
+  assert.equal(WBCollect.looksLikeCatalogJson({ products: [{ id: 1 }] }), false); // нет name
+  assert.equal(WBCollect.looksLikeCatalogJson({ data: [] }), false);
+  assert.equal(WBCollect.looksLikeCatalogJson(null), false);
+  assert.equal(WBCollect.looksLikeCatalogJson('string'), false);
+  // nmID вместо id тоже валиден
+  assert.equal(WBCollect.looksLikeCatalogJson({ products: [{ nmID: 5, name: 'y' }] }), true);
+});
+
+test('isAsdama: URL с тегом или бренд/поставщик', () => {
+  const foreign = { products: [product(1, 'x', { brand: 'ДругойБренд' })] };
+  const asdamaBrand = { products: [product(1, 'x', { brand: 'ASDAMA 3D' })] };
+  const asdamaSupplier = { products: [product(1, 'x', { brand: 'Zzz', supplierName: 'ASDAMA shop' })] };
+  assert.equal(WBCollect.isAsdama('https://catalog.wb.ru/.../tags/asdama?x=1', foreign), true);
+  assert.equal(WBCollect.isAsdama('https://catalog.wb.ru/v2?x=1', asdamaBrand), true);
+  assert.equal(WBCollect.isAsdama('https://catalog.wb.ru/v2?x=1', asdamaSupplier), true);
+  assert.equal(WBCollect.isAsdama('https://catalog.wb.ru/v2?x=1', foreign), false);
+});
+
+test('accepts: фильтр режимов asdama/all', () => {
+  const foreign = { products: [product(1, 'x', { brand: 'Другой' })] };
+  const asdama = { products: [product(1)] };
+  assert.equal(WBCollect.accepts(asdama, 'https://catalog.wb.ru/x', 'asdama'), true);
+  assert.equal(WBCollect.accepts(foreign, 'https://catalog.wb.ru/x', 'asdama'), false);
+  assert.equal(WBCollect.accepts(foreign, 'https://catalog.wb.ru/x', 'all'), true);
+  assert.equal(WBCollect.accepts(null, 'https://catalog.wb.ru/x', 'all'), false); // не каталог
+});
+
+test('extractItems: nmID приоритетнее id, мусор отбрасывается', () => {
+  const json = {
+    products: [
+      { id: 11, nmID: 1215798991, name: 'a' },
+      { id: 12, name: 'b' },
+      { nmID: 13, name: 'c' },
+      { name: 'no id' },
+      { id: 'string', name: 'd' },
+    ],
+  };
+  const items = WBCollect.extractItems(json, 'https://www.wildberries.ru/...', 12345);
+  assert.deepEqual(items.map((i) => i.id), [1215798991, 12, 13]);
+  assert.equal(items[0].ts, 12345);
+  assert.equal(items[0].src, 'https://www.wildberries.ru/...');
+  assert.equal(items[0].raw.name, 'a');
+});
+
+test('mergeInto: дедуп по id, «первый выигрыш»', () => {
+  const map = {};
+  const first = WBCollect.mergeInto(map, [{ id: 1, raw: { name: 'first' } }, { id: 2, raw: { name: 'two' } }]);
+  const second = WBCollect.mergeInto(map, [{ id: 2, raw: { name: 'dup' } }, { id: 3, raw: { name: 'three' } }]);
+  assert.equal(first, 2);
+  assert.equal(second, 1); // только id=3 новый
+  assert.equal(map[2].raw.name, 'two'); // дубль не перезаписал (первый выигрыш)
+  assert.equal(Object.keys(map).length, 3);
+});
+
+test('buildExport: форма дампа и удобные поля', () => {
+  const map = {};
+  WBCollect.mergeInto(map, [{ id: 1215798991, ts: 1700000000000, src: 'https://www.wildberries.ru/catalog/...', raw: product(1215798991, 'Doors дорс roblox', { pics: 5 }) }]);
+  const exp = WBCollect.buildExport(map, { source: 'test', pageUrl: 'https://www.wildberries.ru/x', filterMode: 'asdama' });
+  assert.equal(exp.schema, 'asdama-wb-dump');
+  assert.equal(exp.version, 1);
+  assert.equal(exp.source, 'test');
+  assert.equal(exp.filterMode, 'asdama');
+  assert.equal(exp.count, 1);
+  assert.equal(exp.products[0].id, 1215798991);
+  assert.equal(exp.products[0].name, 'Doors дорс roblox');
+  assert.equal(exp.products[0].brand, 'ASDAMA 3D');
+  assert.equal(exp.products[0].pics, 5);
+  assert.equal(typeof exp.exportedAt, 'string');
+  assert.ok(!isNaN(Date.parse(exp.exportedAt)));
+  // raw сохранён целиком (нормализация в build_db.py)
+  assert.equal(exp.products[0].raw.id, 1215798991);
+});
+
+test('installCaptureHook: отказ вне браузерной среды', () => {
+  // в node нет window — установщик не должен падать
+  assert.equal(WBCollect.installCaptureHook(() => {}), false);
+});

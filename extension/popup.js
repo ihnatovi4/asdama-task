@@ -1,0 +1,65 @@
+/* popup.js — панель управления сбором: счётчик, статус, настройки, экспорт. */
+'use strict';
+
+function setStatus(text, cls) {
+  const el = document.getElementById('status');
+  el.textContent = text;
+  el.className = cls || '';
+}
+
+function fmtTs(ts) {
+  if (!ts) return '—';
+  return new Date(ts).toLocaleTimeString();
+}
+
+async function refresh() {
+  const state = await chrome.runtime.sendMessage({ type: 'wb-get-state' });
+  if (!state || !state.ok) return setStatus('нет связи с background', 'err');
+  document.getElementById('count').textContent = String(state.count);
+  document.getElementById('lastPage').textContent = state.lastPageUrl || 'страница ещё не открыта';
+  document.getElementById('lastCapture').textContent = 'последний ответ: ' + fmtTs(state.lastCaptureTs);
+  document.getElementById('onlyAsdama').checked = state.filterMode !== 'all';
+  if (document.activeElement !== document.getElementById('ingest')) {
+    document.getElementById('ingest').value = state.ingest;
+  }
+}
+
+document.getElementById('saveCfg').addEventListener('click', async () => {
+  await chrome.runtime.sendMessage({
+    type: 'wb-set-config',
+    filterMode: document.getElementById('onlyAsdama').checked ? 'asdama' : 'all',
+    ingest: document.getElementById('ingest').value,
+  });
+  setStatus('настройки сохранены', 'ok');
+  refresh();
+});
+
+document.getElementById('fileBtn').addEventListener('click', async () => {
+  const res = await chrome.runtime.sendMessage({ type: 'wb-export' });
+  if (!res || !res.ok) return setStatus('ошибка экспорта', 'err');
+  if (!res.export.count) return setStatus('база пуста — сначала полистайте каталог', 'err');
+  const blob = new Blob([JSON.stringify(res.export, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const stamp = new Date().toISOString().replace(/[:T]/g, '-').slice(0, 19);
+  chrome.downloads.download({ url, filename: `wb-asdama-dump-${stamp}.json`, saveAs: true }, () => {
+    setStatus('файл сохраняется', 'ok');
+  });
+});
+
+document.getElementById('postBtn').addEventListener('click', async () => {
+  const btn = document.getElementById('postBtn');
+  btn.disabled = true;
+  setStatus('отправка…');
+  const res = await chrome.runtime.sendMessage({ type: 'wb-post' });
+  btn.disabled = false;
+  if (res && res.ok) setStatus('отправлено, сервер ответил ' + res.status, 'ok');
+  else setStatus('ошибка: ' + ((res && (res.error || 'HTTP ' + res.status)) || 'нет ответа'), 'err');
+});
+
+document.getElementById('clearBtn').addEventListener('click', async () => {
+  await chrome.runtime.sendMessage({ type: 'wb-clear' });
+  setStatus('накопленное очищено', 'ok');
+  refresh();
+});
+
+refresh();

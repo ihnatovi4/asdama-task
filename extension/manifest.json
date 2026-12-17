@@ -1,0 +1,49 @@
+{
+  "manifest_version": 3,
+  "name": "WB ASDAMA collector",
+  "description": "Пассивный перехват XHR-JSON каталога Wildberries для сборки тестовой базы ASDAMA. Своих запросов к WB не делает.",
+  "version": "0.1.0",
+  "permissions": ["storage", "downloads", "tabs"],
+  "host_permissions": [
+    "https://catalog.wb.ru/*",
+    "https://card.wb.ru/*",
+    "http://127.0.0.1/*",
+    "http://localhost/*",
+    "http://*.localhost/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "WB ASDAMA collector"
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.wildberries.ru/*",
+        "https://wildberries.ru/*",
+        "https://www.wb.ru/*",
+        "https://wb.ru/*"
+      ],
+      "js": ["collect_core.js", "hook_main.js"],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "https://www.wildberries.ru/*",
+        "https://wildberries.ru/*",
+        "https://www.wb.ru/*",
+        "https://wb.ru/*"
+      ],
+      "js": ["bridge.js"],
+      "run_at": "document_start"
+    }
+  ]
+}

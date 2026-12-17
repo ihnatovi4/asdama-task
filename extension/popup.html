@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <style>
+    body { font: 13px/1.45 -apple-system, sans-serif; width: 300px; margin: 0; color: #1a1a2e; }
+    header { background: #7c3aed; color: #fff; padding: 10px 12px; }
+    header h1 { font-size: 14px; margin: 0 0 2px; }
+    header .count { font-size: 22px; font-weight: 700; }
+    section { padding: 10px 12px; }
+    .meta { color: #666; font-size: 11px; margin: 2px 0 8px; word-break: break-all; }
+    label { display: block; margin: 8px 0 3px; font-weight: 600; }
+    input[type="text"] { width: 100%; box-sizing: border-box; padding: 5px 7px; border: 1px solid #ccc; border-radius: 4px; font: 12px monospace; }
+    .row { display: flex; align-items: center; gap: 6px; margin: 8px 0; }
+    button { flex: 1; padding: 7px 6px; border: 1px solid #7c3aed; border-radius: 5px; background: #fff; color: #7c3aed; font-weight: 600; cursor: pointer; }
+    button.primary { background: #7c3aed; color: #fff; }
+    button.danger { border-color: #c0392b; color: #c0392b; }
+    button:disabled { opacity: 0.5; cursor: default; }
+    #status { margin-top: 8px; font-size: 12px; min-height: 16px; }
+    #status.ok { color: #1e8e3e; }
+    #status.err { color: #c0392b; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>WB ASDAMA collector</h1>
+    <div class="count" id="count">0</div>
+    <div>товаров собрано</div>
+  </header>
+  <section>
+    <div class="meta" id="lastPage">—</div>
+    <div class="meta" id="lastCapture">—</div>
+    <div class="row">
+      <input type="checkbox" id="onlyAsdama" checked>
+      <label for="onlyAsdama" style="margin:0;font-weight:400;">только ASDAMA (иначе все каталоги)</label>
+    </div>
+    <label for="ingest">адрес приёма (POST)</label>
+    <input type="text" id="ingest" placeholder="http://127.0.0.1:8765/ingest">
+    <div class="row">
+      <button id="saveCfg">Сохранить</button>
+      <button id="postBtn" class="primary">Отправить на сервер</button>
+    </div>
+    <div class="row">
+      <button id="fileBtn">Экспорт в файл</button>
+      <button id="clearBtn" class="danger">Очистить</button>
+    </div>
+    <div id="status"></div>
+  </section>
+  <script src="popup.js"></script>
+</body>
+</html>
