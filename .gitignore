@@ -1,0 +1,17 @@
+# рабочая папка агента (правило в AGENTS.md)
+work/
+
+# python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+
+# данные, собираемые скриптами (в репо не хранятся; как собрать — README)
+data/photos/
+data/cache/
+eval/photos/
+
+# система
+.DS_Store

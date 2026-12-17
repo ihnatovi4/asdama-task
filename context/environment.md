@@ -1,0 +1,33 @@
+# environment.md — окружение
+
+## Машина разработки (она же целевая для демо)
+- Intel x86_64, macOS 14.8.9.
+- **brew НЕ установлен** — все инструкции, скрипты и README без brew (решение D5 в `../DECISIONS.md`).
+- Системный `python3` = 3.9.6 (Command Line Tools), pip 21.2.4 (старый: современных опций вроде `--dry-run` нет).
+- `git` 2.39.5 есть.
+- **node v24.22.1 + npm установлены** (`/Users/macbook/tools/bin/node`) — тесты расширения на встроенном `node:test`.
+- Браузеры: **Opera 141** (единственный Chromium в системе, целевой для расширения), Safari, Firefox. Chrome не установлен.
+
+## Сеть (проверено 2026-12-17)
+- PyPI: 200, GitHub: 200, huggingface.co: 200.
+- Старые CDN-хосты HF (`cdn-lfs*.huggingface.co`) не резолвятся — **не мешает**: веса моделей качаются через Xet (`us.aws.cdn.hf.co`), проверено range-запросом к `model.safetensors` Marqo-B (206). Fallback: `hf-mirror.com` (200).
+- В репо `Marqo/marqo-ecommerce-embeddings-B` ONNX-весов НЕТ — только safetensors/open_clip (см. D20 в `../DECISIONS.md`).
+
+## Инструменты агента (для этого проекта)
+- Скиллы: **portman** (порты для dev-сервера, D19), **browser-use:control-browser / web-gui-tester** (автоматическая GUI-проверка веб-интерфейса до демо), context-audit.
+- Bash/curl — проверки CDN WB; pytest (в venv) + `node:test` — тесты; Playwright — опционально в venv (экспериментальный канал сбора, не ставить до надобности).
+
+## Wildberries (наблюдения от 2026-12-17)
+- Прямой curl страницы каталога `wildberries.ru/catalog/zdorove/ozdorovlenie/tags/asdama`: **HTTP 498** (антибот).
+- Search API (`search.wb.ru/exactmatch/...`): пустой ответ «голым» запросом, **403 с браузерным UA** из Python.
+- `card.wb.ru` из Python с браузерным UA: **403** — полные JSON карточек только пассивно через расширение («быстрый просмотр», D12).
+- **Фото-CDN ПРОВЕРЕН — открыт, без антибота** (200 из curl без заголовков):
+  - Формула: `vol = nmID // 100000`, `part = nmID // 1000` (подтверждена на живых товарах ASDAMA + форум WB API dev.wildberries.ru).
+  - Хосты: `basket-{NN}.wbbasket.ru` живы (NN до ~60, примеры 43/58); рабочий путь через прокси-кластер `mns-basket-cdn-{02..06}.geobasket.net`: любой cdn-хост с redirect-переходом **всегда** доводит до правильного basket-хоста (проверено `-L`, один запрос решает vol→basket).
+  - Адрес: `https://mns-basket-cdn-02.geobasket.net/vol{V}/part{P}/{nm}/images/big/{i}.webp?picsUpdate=0` + follow redirects.
+  - Размеры (прямо 200): `big` = 900×1200 (исходник для индексации), `c516x688` (карточка в UI), `c246x328` (миниатюры); прочие каталоги 307.
+  - Старый `basket-range.json` (`static-basket-01.wbbasket.ru/vol0/data/...`) — **404, мёртв**; маппинг vol→basket не нужен при follow-redirects.
+- Реальные nmID ASDAMA для тестов: 1215798991, 2273134916, 1177174245, 971962951, 1241382877, 2226335350, 431769723.
+
+## Проверка «чистой машины»
+- README прогонять на свежем venv перед сдачей (правило в `../AGENTS.md`, раздел «Качество»).
