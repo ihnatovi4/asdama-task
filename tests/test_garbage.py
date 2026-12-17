@@ -85,11 +85,23 @@ def test_intra_product_dup_keeps_one():
 
 
 def test_two_products_same_image_is_not_template():
-    # одинаковая картинка только у 2 товаров (< K) → не шаблон, остаются представители
+    # одинаковая картинка только у 2 товаров (< K) → не шаблон:
+    # у КАЖДОГО товара остаётся свой экземпляр (иначе фото одного товара
+    # «утаскивает» совпадения у другого — баг с реальной базы)
     entries = [entry(1, 1), entry(2, 1), entry(3, 1)]
     vecs = [basis(0), basis(0), basis(1)]
     res = filter_garbage(entries, vecs, k_products=3)
-    assert len(res["keep"]) == 2
+    kept = {(e["product_id"], e["photo_i"]) for e in res["keep"]}
+    assert kept == {(1, 1), (2, 1), (3, 1)}
+
+
+def test_two_products_dup_within_each_keeps_one_per_product():
+    # дубль-кластер внутри каждого из 2 товаров → по одному на товар
+    entries = [entry(1, 1), entry(1, 2), entry(2, 1), entry(2, 2), entry(3, 1)]
+    vecs = [basis(0), basis(0), basis(0), basis(0), basis(5)]
+    res = filter_garbage(entries, vecs, k_products=3)
+    kept = {(e["product_id"], e["photo_i"]) for e in res["keep"]}
+    assert kept == {(1, 1), (2, 1), (3, 1)}
 
 
 def test_suspicious_flagged_not_excluded():

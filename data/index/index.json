@@ -1,12 +1,12 @@
 {
   "schema": "asdama-index",
   "version": 1,
-  "builtAt": "2026-12-17T21:42:19+0300",
-  "model": "stub",
+  "builtAt": "2026-12-17T22:16:15+0300",
+  "model": "hf-hub:Marqo/marqo-ecommerce-embeddings-B",
   "pipeline_hash": "02cfa84db7c94552",
-  "dim": 128,
+  "dim": 768,
   "num_products": 100,
-  "num_photos": 302,
+  "num_photos": 303,
   "catalog_builtAt": "2026-12-17T21:40:44+0300",
   "items": [
     {
@@ -290,6 +290,12 @@
       "photo_i": 3,
       "file": "photos/866361397/big_3.webp",
       "sha256": "2d4afb102bab6214ef05b5c36a108201ebd2f3c92d477db81375c665a41049ee"
+    },
+    {
+      "product_id": 866361397,
+      "photo_i": 4,
+      "file": "photos/866361397/big_4.webp",
+      "sha256": "3e8c781c37e2d66e1374fff063e5d37bdc5b695309b83cb835d3c3edefd9c6bc"
     },
     {
       "product_id": 918552004,
@@ -3437,14 +3443,525 @@
         "photo_i": 5,
         "file": "photos/2505299079/big_5.webp",
         "reason": "template"
-      },
-      {
-        "product_id": 866361397,
-        "photo_i": 4,
-        "file": "photos/866361397/big_4.webp",
-        "reason": "intra_dup"
       }
     ],
-    "suspicious": []
+    "suspicious": [
+      {
+        "product_id": 529732926,
+        "photo_i": 1,
+        "file": "photos/529732926/big_1.webp",
+        "max_sim": 0.8518
+      },
+      {
+        "product_id": 539062235,
+        "photo_i": 1,
+        "file": "photos/539062235/big_1.webp",
+        "max_sim": 0.8514
+      },
+      {
+        "product_id": 775643297,
+        "photo_i": 1,
+        "file": "photos/775643297/big_1.webp",
+        "max_sim": 0.8724
+      },
+      {
+        "product_id": 775643297,
+        "photo_i": 4,
+        "file": "photos/775643297/big_4.webp",
+        "max_sim": 0.9406
+      },
+      {
+        "product_id": 944257499,
+        "photo_i": 1,
+        "file": "photos/944257499/big_1.webp",
+        "max_sim": 0.8724
+      },
+      {
+        "product_id": 1025967784,
+        "photo_i": 1,
+        "file": "photos/1025967784/big_1.webp",
+        "max_sim": 0.9016
+      },
+      {
+        "product_id": 1025967784,
+        "photo_i": 2,
+        "file": "photos/1025967784/big_2.webp",
+        "max_sim": 0.8979
+      },
+      {
+        "product_id": 1025967784,
+        "photo_i": 3,
+        "file": "photos/1025967784/big_3.webp",
+        "max_sim": 0.9258
+      },
+      {
+        "product_id": 1046529294,
+        "photo_i": 2,
+        "file": "photos/1046529294/big_2.webp",
+        "max_sim": 0.8589
+      },
+      {
+        "product_id": 1046535528,
+        "photo_i": 1,
+        "file": "photos/1046535528/big_1.webp",
+        "max_sim": 0.8528
+      },
+      {
+        "product_id": 1046550212,
+        "photo_i": 1,
+        "file": "photos/1046550212/big_1.webp",
+        "max_sim": 0.9096
+      },
+      {
+        "product_id": 1046550212,
+        "photo_i": 2,
+        "file": "photos/1046550212/big_2.webp",
+        "max_sim": 0.8924
+      },
+      {
+        "product_id": 1046550212,
+        "photo_i": 3,
+        "file": "photos/1046550212/big_3.webp",
+        "max_sim": 0.8825
+      },
+      {
+        "product_id": 1046564735,
+        "photo_i": 1,
+        "file": "photos/1046564735/big_1.webp",
+        "max_sim": 0.8916
+      },
+      {
+        "product_id": 1046564735,
+        "photo_i": 2,
+        "file": "photos/1046564735/big_2.webp",
+        "max_sim": 0.8913
+      },
+      {
+        "product_id": 1046564735,
+        "photo_i": 3,
+        "file": "photos/1046564735/big_3.webp",
+        "max_sim": 0.9184
+      },
+      {
+        "product_id": 1046578222,
+        "photo_i": 1,
+        "file": "photos/1046578222/big_1.webp",
+        "max_sim": 0.9096
+      },
+      {
+        "product_id": 1046578222,
+        "photo_i": 2,
+        "file": "photos/1046578222/big_2.webp",
+        "max_sim": 0.8924
+      },
+      {
+        "product_id": 1046578222,
+        "photo_i": 3,
+        "file": "photos/1046578222/big_3.webp",
+        "max_sim": 0.9184
+      },
+      {
+        "product_id": 1215775559,
+        "photo_i": 1,
+        "file": "photos/1215775559/big_1.webp",
+        "max_sim": 0.9013
+      },
+      {
+        "product_id": 1215775559,
+        "photo_i": 2,
+        "file": "photos/1215775559/big_2.webp",
+        "max_sim": 0.8709
+      },
+      {
+        "product_id": 1215775559,
+        "photo_i": 3,
+        "file": "photos/1215775559/big_3.webp",
+        "max_sim": 0.9159
+      },
+      {
+        "product_id": 1215787403,
+        "photo_i": 1,
+        "file": "photos/1215787403/big_1.webp",
+        "max_sim": 0.8555
+      },
+      {
+        "product_id": 1215787403,
+        "photo_i": 2,
+        "file": "photos/1215787403/big_2.webp",
+        "max_sim": 0.8576
+      },
+      {
+        "product_id": 1215787403,
+        "photo_i": 3,
+        "file": "photos/1215787403/big_3.webp",
+        "max_sim": 0.8889
+      },
+      {
+        "product_id": 1215790149,
+        "photo_i": 2,
+        "file": "photos/1215790149/big_2.webp",
+        "max_sim": 0.8726
+      },
+      {
+        "product_id": 1215790149,
+        "photo_i": 3,
+        "file": "photos/1215790149/big_3.webp",
+        "max_sim": 0.8925
+      },
+      {
+        "product_id": 1215793039,
+        "photo_i": 2,
+        "file": "photos/1215793039/big_2.webp",
+        "max_sim": 0.8699
+      },
+      {
+        "product_id": 1215793039,
+        "photo_i": 3,
+        "file": "photos/1215793039/big_3.webp",
+        "max_sim": 0.8613
+      },
+      {
+        "product_id": 1215795839,
+        "photo_i": 1,
+        "file": "photos/1215795839/big_1.webp",
+        "max_sim": 0.8982
+      },
+      {
+        "product_id": 1215795839,
+        "photo_i": 2,
+        "file": "photos/1215795839/big_2.webp",
+        "max_sim": 0.8892
+      },
+      {
+        "product_id": 1215795839,
+        "photo_i": 3,
+        "file": "photos/1215795839/big_3.webp",
+        "max_sim": 0.9007
+      },
+      {
+        "product_id": 1215802867,
+        "photo_i": 1,
+        "file": "photos/1215802867/big_1.webp",
+        "max_sim": 0.9013
+      },
+      {
+        "product_id": 1215802867,
+        "photo_i": 2,
+        "file": "photos/1215802867/big_2.webp",
+        "max_sim": 0.8892
+      },
+      {
+        "product_id": 1215802867,
+        "photo_i": 3,
+        "file": "photos/1215802867/big_3.webp",
+        "max_sim": 0.9159
+      },
+      {
+        "product_id": 1221128987,
+        "photo_i": 1,
+        "file": "photos/1221128987/big_1.webp",
+        "max_sim": 0.9016
+      },
+      {
+        "product_id": 1221128987,
+        "photo_i": 2,
+        "file": "photos/1221128987/big_2.webp",
+        "max_sim": 0.8948
+      },
+      {
+        "product_id": 1221128987,
+        "photo_i": 3,
+        "file": "photos/1221128987/big_3.webp",
+        "max_sim": 0.9258
+      },
+      {
+        "product_id": 1261895252,
+        "photo_i": 1,
+        "file": "photos/1261895252/big_1.webp",
+        "max_sim": 0.951
+      },
+      {
+        "product_id": 1261895252,
+        "photo_i": 2,
+        "file": "photos/1261895252/big_2.webp",
+        "max_sim": 0.9157
+      },
+      {
+        "product_id": 1261895252,
+        "photo_i": 3,
+        "file": "photos/1261895252/big_3.webp",
+        "max_sim": 0.9502
+      },
+      {
+        "product_id": 1261895253,
+        "photo_i": 2,
+        "file": "photos/1261895253/big_2.webp",
+        "max_sim": 0.9487
+      },
+      {
+        "product_id": 1261895253,
+        "photo_i": 3,
+        "file": "photos/1261895253/big_3.webp",
+        "max_sim": 0.936
+      },
+      {
+        "product_id": 1261895255,
+        "photo_i": 1,
+        "file": "photos/1261895255/big_1.webp",
+        "max_sim": 0.9408
+      },
+      {
+        "product_id": 1261895255,
+        "photo_i": 2,
+        "file": "photos/1261895255/big_2.webp",
+        "max_sim": 0.914
+      },
+      {
+        "product_id": 1261895255,
+        "photo_i": 3,
+        "file": "photos/1261895255/big_3.webp",
+        "max_sim": 0.9209
+      },
+      {
+        "product_id": 1261895259,
+        "photo_i": 2,
+        "file": "photos/1261895259/big_2.webp",
+        "max_sim": 0.9487
+      },
+      {
+        "product_id": 1261895259,
+        "photo_i": 3,
+        "file": "photos/1261895259/big_3.webp",
+        "max_sim": 0.9502
+      },
+      {
+        "product_id": 1261895266,
+        "photo_i": 1,
+        "file": "photos/1261895266/big_1.webp",
+        "max_sim": 0.9416
+      },
+      {
+        "product_id": 1261895266,
+        "photo_i": 2,
+        "file": "photos/1261895266/big_2.webp",
+        "max_sim": 0.9165
+      },
+      {
+        "product_id": 1261895266,
+        "photo_i": 3,
+        "file": "photos/1261895266/big_3.webp",
+        "max_sim": 0.9033
+      },
+      {
+        "product_id": 1261895277,
+        "photo_i": 2,
+        "file": "photos/1261895277/big_2.webp",
+        "max_sim": 0.9515
+      },
+      {
+        "product_id": 1261895277,
+        "photo_i": 3,
+        "file": "photos/1261895277/big_3.webp",
+        "max_sim": 0.9496
+      },
+      {
+        "product_id": 1261895344,
+        "photo_i": 2,
+        "file": "photos/1261895344/big_2.webp",
+        "max_sim": 0.9515
+      },
+      {
+        "product_id": 1261895344,
+        "photo_i": 3,
+        "file": "photos/1261895344/big_3.webp",
+        "max_sim": 0.9496
+      },
+      {
+        "product_id": 1261908897,
+        "photo_i": 2,
+        "file": "photos/1261908897/big_2.webp",
+        "max_sim": 0.8524
+      },
+      {
+        "product_id": 1261908897,
+        "photo_i": 3,
+        "file": "photos/1261908897/big_3.webp",
+        "max_sim": 0.8717
+      },
+      {
+        "product_id": 1261908904,
+        "photo_i": 2,
+        "file": "photos/1261908904/big_2.webp",
+        "max_sim": 0.8803
+      },
+      {
+        "product_id": 1261908908,
+        "photo_i": 2,
+        "file": "photos/1261908908/big_2.webp",
+        "max_sim": 0.8803
+      },
+      {
+        "product_id": 1261908908,
+        "photo_i": 3,
+        "file": "photos/1261908908/big_3.webp",
+        "max_sim": 0.8717
+      },
+      {
+        "product_id": 1263910808,
+        "photo_i": 1,
+        "file": "photos/1263910808/big_1.webp",
+        "max_sim": 0.9144
+      },
+      {
+        "product_id": 1263910808,
+        "photo_i": 2,
+        "file": "photos/1263910808/big_2.webp",
+        "max_sim": 0.9126
+      },
+      {
+        "product_id": 1263910808,
+        "photo_i": 3,
+        "file": "photos/1263910808/big_3.webp",
+        "max_sim": 0.9212
+      },
+      {
+        "product_id": 1263910812,
+        "photo_i": 1,
+        "file": "photos/1263910812/big_1.webp",
+        "max_sim": 0.9285
+      },
+      {
+        "product_id": 1263910812,
+        "photo_i": 2,
+        "file": "photos/1263910812/big_2.webp",
+        "max_sim": 0.9342
+      },
+      {
+        "product_id": 1263910812,
+        "photo_i": 3,
+        "file": "photos/1263910812/big_3.webp",
+        "max_sim": 0.9289
+      },
+      {
+        "product_id": 1263910813,
+        "photo_i": 1,
+        "file": "photos/1263910813/big_1.webp",
+        "max_sim": 0.9135
+      },
+      {
+        "product_id": 1263910813,
+        "photo_i": 2,
+        "file": "photos/1263910813/big_2.webp",
+        "max_sim": 0.9346
+      },
+      {
+        "product_id": 1263910813,
+        "photo_i": 3,
+        "file": "photos/1263910813/big_3.webp",
+        "max_sim": 0.9459
+      },
+      {
+        "product_id": 1263910814,
+        "photo_i": 1,
+        "file": "photos/1263910814/big_1.webp",
+        "max_sim": 0.9135
+      },
+      {
+        "product_id": 1263910814,
+        "photo_i": 2,
+        "file": "photos/1263910814/big_2.webp",
+        "max_sim": 0.9346
+      },
+      {
+        "product_id": 1263910814,
+        "photo_i": 3,
+        "file": "photos/1263910814/big_3.webp",
+        "max_sim": 0.9459
+      },
+      {
+        "product_id": 1263910815,
+        "photo_i": 1,
+        "file": "photos/1263910815/big_1.webp",
+        "max_sim": 0.9285
+      },
+      {
+        "product_id": 1263910815,
+        "photo_i": 2,
+        "file": "photos/1263910815/big_2.webp",
+        "max_sim": 0.9342
+      },
+      {
+        "product_id": 1263910815,
+        "photo_i": 3,
+        "file": "photos/1263910815/big_3.webp",
+        "max_sim": 0.9289
+      },
+      {
+        "product_id": 1263910817,
+        "photo_i": 1,
+        "file": "photos/1263910817/big_1.webp",
+        "max_sim": 0.9144
+      },
+      {
+        "product_id": 1263910817,
+        "photo_i": 2,
+        "file": "photos/1263910817/big_2.webp",
+        "max_sim": 0.9167
+      },
+      {
+        "product_id": 1263910817,
+        "photo_i": 3,
+        "file": "photos/1263910817/big_3.webp",
+        "max_sim": 0.9277
+      },
+      {
+        "product_id": 1433204948,
+        "photo_i": 3,
+        "file": "photos/1433204948/big_3.webp",
+        "max_sim": 0.8594
+      },
+      {
+        "product_id": 1433210070,
+        "photo_i": 3,
+        "file": "photos/1433210070/big_3.webp",
+        "max_sim": 0.8594
+      },
+      {
+        "product_id": 1509170265,
+        "photo_i": 1,
+        "file": "photos/1509170265/big_1.webp",
+        "max_sim": 0.9067
+      },
+      {
+        "product_id": 1509170265,
+        "photo_i": 2,
+        "file": "photos/1509170265/big_2.webp",
+        "max_sim": 0.9289
+      },
+      {
+        "product_id": 1509170265,
+        "photo_i": 3,
+        "file": "photos/1509170265/big_3.webp",
+        "max_sim": 0.8887
+      },
+      {
+        "product_id": 1509172986,
+        "photo_i": 1,
+        "file": "photos/1509172986/big_1.webp",
+        "max_sim": 0.9067
+      },
+      {
+        "product_id": 1509172986,
+        "photo_i": 2,
+        "file": "photos/1509172986/big_2.webp",
+        "max_sim": 0.9289
+      },
+      {
+        "product_id": 1509172986,
+        "photo_i": 3,
+        "file": "photos/1509172986/big_3.webp",
+        "max_sim": 0.8887
+      }
+    ]
   }
 }

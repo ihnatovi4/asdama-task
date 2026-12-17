@@ -28,6 +28,7 @@ class SearchService:
         self.matrix = None
         self.meta = None
         self.catalog = None
+        self.suspicious_keys = set()
 
     # ---------- индексация ----------
 
@@ -49,6 +50,10 @@ class SearchService:
         self.load_catalog()
         if self.embedder is None:
             self.embedder = get_embedder(self.cfg, stub=self.stub)
+        # ключи «подозрительных» фото (D16 п.5): они не должны давать «exact»
+        self.suspicious_keys = {
+            (s["product_id"], s["photo_i"]) for s in self.meta.get("garbage", {}).get("suspicious", [])
+        }
         return self.meta
 
     def ready(self):
@@ -101,6 +106,22 @@ class SearchService:
         mark("решение")
 
         verdict = decision.decide(ranked, self.cfg.get("decision", {}))
+
+        # Защита от «подозрительных» фото (D16 п.5): инфографика/шаблонные близнецы
+        # не дают «точного совпадения» ниже завышенного порога — исход понижается
+        # до «несколько вариантов» с сохранением карточек в выдаче.
+        dcfg = self.cfg.get("decision", {})
+        if verdict["verdict"] == "exact" and dcfg.get("suspicious_guard", True) and ranked:
+            key = (ranked[0]["product_id"], ranked[0]["matched_photo_i"])
+            floor = float(dcfg.get("suspicious_floor", 0.96))
+            if key in self.suspicious_keys and verdict["best_score"] < floor:
+                top_k = int(dcfg.get("top_k", 3))
+                verdict = {
+                    "verdict": "ambiguous",
+                    "items": ranked[:top_k],
+                    "best_score": verdict["best_score"],
+                    "confidence": verdict["best_score"],
+                }
 
         items = []
         for it in verdict["items"]:

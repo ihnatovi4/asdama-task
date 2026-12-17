@@ -175,3 +175,30 @@ def test_template_excluded_from_index(tmp_path):
     # шаблон не даёт ложной находки (D16): запрос шаблона → не найдено
     res = svc.search_bytes(tpl)
     assert res["verdict"] == "not_found"
+
+
+def test_suspicious_guard_demotes_exact(tmp_path):
+    """«Подозрительное» фото (D16) не даёт exact ниже suspicious_floor → ambiguous."""
+    data_dir, cfg_path, photos = setup_catalog(tmp_path)
+    cfg = load_config(cfg_path)
+    svc = SearchService(cfg, stub=True, data_dir=data_dir)
+    svc.build_index()
+    svc.load_index()
+
+    # без пометки — точное совпадение
+    res = svc.search_bytes(photos[111][0])
+    assert res["verdict"] == "exact"
+
+    # помечаем совпавшее фото «подозрительным» → exact понижается до ambiguous
+    # (stub даёт ровно 1.0, поэтому floor поднимаем выше 1 — в реальности
+    # защита срабатывает на скорах 0.85–0.96, см. шаблонный кейс на живой базе)
+    svc.suspicious_keys = {(111, 1)}
+    svc.cfg["decision"]["suspicious_floor"] = 1.01
+    res2 = svc.search_bytes(photos[111][0])
+    assert res2["verdict"] == "ambiguous"
+    assert res2["items"], "карточки сохраняются в выдаче"
+
+    # но при score ≥ suspicious_floor точное совпадение остаётся
+    svc.cfg["decision"]["suspicious_floor"] = 0.96
+    res3 = svc.search_bytes(photos[111][0])
+    assert res3["verdict"] == "exact"

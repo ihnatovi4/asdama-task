@@ -18,7 +18,7 @@ import numpy as np
 
 NEAR_DUP_THRESHOLD = 0.97
 SUSPICIOUS_LO = 0.85
-SUSPICIOUS_HI = 0.95
+SUSPICIOUS_HI = 0.97  # до порога кластеризации: выше — near-dup и так ловится
 TEMPLATE_K_PRODUCTS = 3
 
 
@@ -102,19 +102,30 @@ def filter_garbage(entries, vectors, k_products=TEMPLATE_K_PRODUCTS,
             for m in members:
                 excluded.append({"entry": m, "reason": "template", "cluster_products": len(products)})
         else:
-            # похожесть внутри одного товара (< K товаров) → один представитель
-            final_keep.append(members[0])
-            for m in members[1:]:
-                excluded.append({"entry": m, "reason": "intra_dup"})
+            # < K разных товаров: оставляем по одному представителю НА КАЖДЫЙ товар —
+            # фото одного товара не должно «утаскивать» совпадения у другого
+            # (баг найден на реальной базе 2026-12-17: 100% на чужой товар)
+            seen_products = set()
+            for m in members:
+                if m["product_id"] in seen_products:
+                    excluded.append({"entry": m, "reason": "intra_dup"})
+                else:
+                    seen_products.add(m["product_id"])
+                    final_keep.append(m)
 
-    # «подозрительные»: перекрёстная похожесть в диапазоне [lo, hi) — только пометка
+    # «подозрительные»: перекрёстная похожесть [lo, hi) — только пометка.
+    # Сравниваем против ВСЕХ исходных фото, включая исключённые шаблоны:
+    # у шаблона его близнецы удалены из индекса, и без этого сравнения
+    # «вариант инфографики» терял источник похожести (баг с живой базы 2026-12-17).
     suspicious = []
-    if final_keep:
-        mat = np.stack([vectors[orig_idx[id(e)]] for e in final_keep])
-        sims = mat @ mat.T
-        for i, e in enumerate(final_keep):
-            other = [sims[i, j] for j in range(len(final_keep))
-                     if final_keep[j]["product_id"] != e["product_id"]]
+    if final_keep and len(entries) > 0:
+        mat_all = np.asarray(vectors, dtype=np.float32)
+        sims_all = mat_all @ mat_all.T  # близости, а не сырые векторы (баг правки)
+        product_ids = [e["product_id"] for e in entries]
+        for e in final_keep:
+            i = orig_idx[id(e)]
+            other = [float(sims_all[i, j]) for j in range(len(entries))
+                     if product_ids[j] != e["product_id"]]
             if other:
                 mx = float(max(other))
                 if suspicious_lo <= mx < suspicious_hi:

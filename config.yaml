@@ -17,6 +17,8 @@ decision:
   t_match: 0.75   # score ≥ t_match → «несколько вариантов» (до top_k карточек)
   margin: 0.02    # отрыв от второго места для «точного совпадения»
   top_k: 3
+  suspicious_guard: true   # «подозрительные» фото (D16) не дают exact ниже suspicious_floor
+  suspicious_floor: 0.96
 
 # Единый конвейер предобработки (D13) — одинаковый для базы и запроса
 preprocess:
