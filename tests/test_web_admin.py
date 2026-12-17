@@ -6,7 +6,7 @@ import time
 
 from fastapi.testclient import TestClient
 
-from app.config import DEFAULT_CONFIG_PATH
+from app.config import DEFAULT_CONFIG_PATH, load_config
 from app.service import SearchService
 from app.web import create_app
 
@@ -110,3 +110,68 @@ def test_config_rejects_bad_preprocess_size(tmp_path):
     assert r.status_code == 200
     assert svc.cfg["preprocess"]["input_size"] == 64  # обрезано до минимума
     assert svc.stale()  # предобработка изменилась → индекс устарел
+
+
+def test_base_job_and_auto_reindex(tmp_path):
+    """Сбор базы из веба: subprocess build_db (стаб) → каталог обновлён →
+    автозапуск переиндексации → статус и лог."""
+    import sys
+    data_dir, cfg_path, photos = setup_catalog(tmp_path)
+    cfg = load_config(cfg_path)
+    svc = SearchService(cfg, stub=True, data_dir=data_dir)
+    svc.build_index()
+    client = TestClient(create_app(cfg, svc, base_cmd=[sys.executable, str(tmp_path / "stub.py")]))
+
+    # стаб: «собирает базу» — пишет новый catalog.json (те же фото, новое имя товара)
+    # и печатает прогресс-строки, которые парсит веб-джоба
+    (tmp_path / "stub.py").write_text(
+        "import json, sys\n"
+        "cat = json.load(open(r'" + str(tmp_path / "data" / "catalog.json") + "'))\n"
+        "cat['products'][0]['name'] = 'Обновлённое название из нового дампа'\n"
+        "json.dump(cat, open(r'" + str(tmp_path / "data" / "catalog.json") + "', 'w'), ensure_ascii=False)\n"
+        "print('фото: 2/2 товаров')\n"
+        "print('Готово: 2 товаров')\n",
+        encoding="utf-8")
+
+    r = client.post("/api/base/start")
+    assert r.json()["ok"]
+    for _ in range(100):
+        b = client.get("/api/base/status").json()
+        if not b["running"]:
+            break
+        time.sleep(0.05)
+    assert b["error"] is None
+    assert b["index_started"] is True
+    assert any("Готово" in line for line in b["log"])
+
+    # автопереиндексация подхватила обновлённый каталог
+    for _ in range(100):
+        st = client.get("/api/index/status").json()
+        if not st["running"]:
+            break
+        time.sleep(0.05)
+    assert st["running"] is False and st["error"] is None
+    assert st["stats"]["indexed"]
+
+    # поиск отдаёт обновлённое название из «нового дампа»
+    res = client.post("/api/search", files={"file": ("q.png", photos[111][0], "image/png")}).json()
+    assert res["items"][0]["name"] == "Обновлённое название из нового дампа"
+
+    # повторный запуск во время простоя возможен
+    assert client.post("/api/base/start").json()["ok"]
+
+
+def test_base_job_reports_failure(tmp_path):
+    import sys
+    data_dir, cfg_path, photos = setup_catalog(tmp_path)
+    cfg = load_config(cfg_path)
+    svc = SearchService(cfg, stub=True, data_dir=data_dir)
+    client = TestClient(create_app(cfg, svc, base_cmd=[sys.executable, "-c", "print('boom'); raise SystemExit(2)"]))
+    client.post("/api/base/start")
+    for _ in range(100):
+        b = client.get("/api/base/status").json()
+        if not b["running"]:
+            break
+        time.sleep(0.05)
+    assert b["error"] and "2" in b["error"]
+    assert b["index_started"] is False  # упавшая сборка не запускает переиндексацию

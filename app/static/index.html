@@ -58,6 +58,16 @@
           </span>
         </div>
         <div id="indexError" class="err-msg" hidden></div>
+        <h3>Сбор базы из дампов расширения</h3>
+        <div class="row">
+          <button id="buildBaseBtn">Из data/raw/ → база и индекс</button>
+          <span class="meta">scripts/build_db.py: дампы → catalog.json + фото, затем автопереиндексация</span>
+        </div>
+        <div id="baseProgress" class="index-progress" hidden>
+          <div class="spinner small"></div>
+          <span id="baseProgressText">…</span>
+        </div>
+        <pre id="baseLog" class="log-box" hidden></pre>
         <h3>Сбор данных: расширение → сервер</h3>
         <div class="ingest-row">
           <span>Вставьте в popup расширения («адрес приёма») и нажмите «Отправить на сервер»:</span>

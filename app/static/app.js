@@ -219,6 +219,7 @@ let indexPoll = null;
 
 async function refreshIndexTab() {
   const st = await (await fetch('/api/index/status')).json();
+  await refreshBaseTab(st);
   const s = st.stats || {};
   const el = $('indexStats');
   // адрес приёма расширения = origin этой страницы + /ingest (совпадает с тем,
@@ -274,6 +275,38 @@ function renderGarbageReport(report) {
   }
   el.innerHTML = html;
 }
+
+/* ================= сбор базы из дампов (build_db) ================= */
+
+let baseLogShown = false;
+
+async function refreshBaseTab() {
+  const b = await (await fetch('/api/base/status')).json();
+  $('buildBaseBtn').disabled = !!b.running;
+  $('baseProgress').hidden = !b.running;
+  const log = $('baseLog');
+  if (b.running || (b.log || []).length) {
+    if (!baseLogShown && (b.log || []).length) { log.hidden = false; baseLogShown = true; }
+    log.textContent = (b.log || []).join('\n');
+    if (b.running) {
+      log.scrollTop = log.scrollHeight;
+      $('baseProgressText').textContent = b.total
+        ? 'база: ' + b.done + '/' + b.total + ' товаров'
+        : 'сборка базы…';
+    } else if (baseLogShown) {
+      if (b.error) log.textContent += '\n❌ ' + b.error;
+      else log.textContent += '\n✓ база готова' + (b.index_started ? ' → переиндексация запущена' : '');
+    }
+  }
+}
+
+$('buildBaseBtn').addEventListener('click', async () => {
+  const r = await (await fetch('/api/base/start', { method: 'POST' })).json();
+  if (!r.ok) { $('indexError').textContent = r.error || 'не удалось запустить'; $('indexError').hidden = false; return; }
+  $('indexError').hidden = true;
+  baseLogShown = false;
+  refreshIndexTab();
+});
 
 $('reindexBtn').addEventListener('click', async () => {
   const r = await (await fetch('/api/index/start', { method: 'POST' })).json();

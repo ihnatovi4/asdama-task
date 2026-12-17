@@ -7,6 +7,9 @@
 """
 import json
 import os
+import re
+import subprocess
+import sys
 import threading
 import time
 from contextlib import asynccontextmanager
@@ -23,7 +26,7 @@ from .service import SearchService
 STATIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
 
 
-def create_app(cfg=None, service=None, config_path=None):
+def create_app(cfg=None, service=None, config_path=None, base_cmd=None):
     cfg = cfg or load_config()
     svc = service or SearchService(cfg)
     data_dir = svc.data_dir
@@ -148,7 +151,7 @@ def create_app(cfg=None, service=None, config_path=None):
             yaml.safe_dump(current, f, allow_unicode=True, sort_keys=False)
         return {"ok": True, "saved": config_path}
 
-    # ---------- индексация (web-ui п.6) ----------
+    # ---------- индексация и сбор базы (web-ui п.6) ----------
 
     index_state = {
         "running": False, "done": 0, "total": 0, "label": "",
@@ -156,6 +159,35 @@ def create_app(cfg=None, service=None, config_path=None):
         "error": None, "report": None,
     }
     index_lock = threading.Lock()
+
+    # сбор базы = subprocess scripts/build_db.py (дампы расширения → catalog.json + фото);
+    # переопределяется в тестах (base_cmd)
+    if base_cmd is None:
+        base_cmd = [
+            sys.executable,
+            os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scripts", "build_db.py"),
+            "--out", os.path.join(data_dir, "catalog.json"),
+            "--photos-dir", os.path.join(data_dir, "photos"),
+            "--workers", str(int(cfg.get("collect", {}).get("workers", 8))),
+        ]
+
+    base_state = {
+        "running": False, "log": [], "startedAt": None, "finishedAt": None,
+        "error": None, "auto_reindex": True, "index_started": False,
+    }
+    base_lock = threading.Lock()
+
+    def _start_index_job():
+        with index_lock:
+            if index_state["running"]:
+                return {"ok": False, "error": "индексация уже выполняется"}
+            index_state.update({
+                "running": True, "done": 0, "total": 0, "label": "старт…",
+                "eta_sec": None, "startedAt": time.time(), "finishedAt": None,
+                "error": None, "report": None,
+            })
+        threading.Thread(target=_index_worker, daemon=True).start()
+        return {"ok": True}
 
     def _index_progress(done, total, label):
         with index_lock:
@@ -178,18 +210,59 @@ def create_app(cfg=None, service=None, config_path=None):
                 index_state["running"] = False
                 index_state["finishedAt"] = time.time()
 
+    def _base_worker(auto_reindex):
+        try:
+            proc = subprocess.Popen(
+                base_cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                text=True, bufsize=1)
+            for line in proc.stdout:
+                line = line.rstrip("\n")
+                with base_lock:
+                    base_state["log"].append(line)
+                    base_state["log"] = base_state["log"][-60:]
+                    m = re.search(r"фото: (\d+)/(\d+)", line)
+                    if m:
+                        base_state["done"], base_state["total"] = int(m.group(1)), int(m.group(2))
+            rc = proc.wait()
+            with base_lock:
+                base_state["error"] = None if rc == 0 else "build_db завершился с кодом %d (см. лог)" % rc
+        except Exception as e:
+            with base_lock:
+                base_state["error"] = str(e)
+        finally:
+            with base_lock:
+                base_state["running"] = False
+                base_state["finishedAt"] = time.time()
+        if not base_state["error"] and auto_reindex:
+            with base_lock:
+                base_state["index_started"] = True
+            _start_index_job()
+
+    @app.post("/api/base/start")
+    def base_start():
+        with base_lock:
+            if base_state["running"] or index_state["running"]:
+                return {"ok": False, "error": "сборка уже выполняется"}
+            base_state.update({
+                "running": True, "log": ["запуск: " + " ".join(base_cmd)],
+                "startedAt": time.time(), "finishedAt": None,
+                "error": None, "auto_reindex": True, "index_started": False,
+                "done": 0, "total": 0,
+            })
+        threading.Thread(target=_base_worker, daemon=True, args=(True,)).start()
+        return {"ok": True}
+
+    @app.get("/api/base/status")
+    def base_status():
+        with base_lock:
+            st = dict(base_state)
+        with index_lock:
+            st["index_running"] = index_state["running"]
+        return st
+
     @app.post("/api/index/start")
     def index_start():
-        with index_lock:
-            if index_state["running"]:
-                return {"ok": False, "error": "индексация уже выполняется"}
-            index_state.update({
-                "running": True, "done": 0, "total": 0, "label": "старт…",
-                "eta_sec": None, "startedAt": time.time(), "finishedAt": None,
-                "error": None, "report": None,
-            })
-        threading.Thread(target=_index_worker, daemon=True).start()
-        return {"ok": True}
+        return _start_index_job()
 
     @app.get("/api/index/status")
     def index_status():
