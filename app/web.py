@@ -289,6 +289,8 @@ def create_app(cfg=None, service=None, config_path=None, base_cmd=None):
     def index_status():
         with index_lock:
             st = dict(index_state)
+        # отчёт фильтра мусора: свежий из этой сессии либо сохранённый в index.json
+        st["report"] = st.get("report") or (svc.meta.get("garbage") if svc.meta else None)
         st["stats"] = svc.stats()
         st["stale"] = svc.stale() if svc.meta else False
         return st

@@ -231,7 +231,7 @@ $('applyPrep').addEventListener('click', () => postConfig({
 // единый опрос обеих фаз (база → индекс): баг 2026-12-18 — во время базовой
 // фазы опроса не было, и спиннер застывал до перезагрузки страницы
 let adminPoll = null;
-let garbageShown = false;
+let garbageKey = null;
 
 async function refreshIndexTab() {
   const [st, b] = await Promise.all([
@@ -268,8 +268,17 @@ async function refreshIndexTab() {
   } else if (adminPoll) {
     clearInterval(adminPoll);
     adminPoll = null;
-    if (st.report && !garbageShown) { renderGarbageReport(st.report); garbageShown = true; }
     loadStats();
+  }
+
+  // отчёт фильтра мусора показываем только когда он реально есть
+  // (свежий из сессии или сохранённый в index.json)
+  const report = st.report;
+  const key = report ? (report.excluded || []).length + ':' + (report.suspicious || []).length : null;
+  if (report && key !== garbageKey) {
+    $('garbageSection').hidden = false;
+    renderGarbageReport(report);
+    garbageKey = key;
   }
 }
 
