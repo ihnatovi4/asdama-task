@@ -95,6 +95,20 @@ def create_app(cfg=None, service=None, config_path=None, base_cmd=None):
         res = _decorate_result(res, svc)
         return res
 
+    @app.post("/api/search-multi")
+    def search_multi(files: list[UploadFile] = File(...)):
+        """Мульти-запрос: несколько фото одного объекта → объединение улик
+        (скор товара = max по всем парам «фото запроса × фото карточки»)."""
+        if not svc.ready():
+            raise HTTPException(503, "Индекс не построен — запустите «python -m app index» или вкладку «База данных»")
+        datas = [f.file.read() for f in files[:4]]
+        datas = [d for d in datas if d]
+        if not datas:
+            raise HTTPException(400, "Пустые файлы")
+        res = svc.search_multi_bytes(datas)
+        res = _decorate_result(res, svc)
+        return res
+
     @app.post("/api/search-stream")
     def search_stream(file: UploadFile = File(...)):
         """SSE-стрим стадий конвейера (web-ui п.4): приём → предобработка →

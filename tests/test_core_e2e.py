@@ -202,3 +202,31 @@ def test_suspicious_guard_demotes_exact(tmp_path):
     svc.cfg["decision"]["suspicious_floor"] = 0.96
     res3 = svc.search_bytes(photos[111][0])
     assert res3["verdict"] == "exact"
+
+
+def test_search_multi_merges_evidence(tmp_path):
+    """Несколько фото запроса: скор товара = max по всем парам «запрос × карточка»;
+    вердикт решается один раз на объединённых скорах."""
+    data_dir, cfg_path, photos = setup_catalog(tmp_path)
+    cfg = load_config(cfg_path)
+    svc = SearchService(cfg, stub=True, data_dir=data_dir)
+    svc.build_index()
+    svc.load_index()
+
+    alien = make_photo((9, 9, 120))
+    # набор: одно фото не совпадает ни с чем, второе — точное фото товара 222
+    res = svc.search_multi_bytes([alien, photos[222][1]])
+    assert res["verdict"] == "exact"
+    assert res["items"][0]["product_id"] == 222
+    assert res["items"][0]["query_i"] == 1  # совпало со вторым фото запроса
+    assert len(res["prepared_query_all"]) == 2
+    assert res["multi"]["num_queries"] == 2
+
+    # все фото посторонние → честное not_found
+    res2 = svc.search_multi_bytes([make_photo((1, 2, 3)), make_photo((4, 5, 6))])
+    assert res2["verdict"] == "not_found"
+
+    # пороги могут «спасти» только один слабый матч — объединение не должно
+    # превращать не-совпадение в совпадение (max не суммирует)
+    res3 = svc.search_multi_bytes([make_photo((7, 8, 9)), make_photo((10, 11, 12))])
+    assert res3["verdict"] == "not_found"

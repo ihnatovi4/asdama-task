@@ -27,10 +27,10 @@
     <section id="tab-search" class="tab-page">
       <div id="uploadZone" class="card">
         <div id="dropzone">
-          <input type="file" id="fileInput" accept="image/*" hidden>
+          <input type="file" id="fileInput" accept="image/*" multiple hidden>
           <div class="dz-icon">📷</div>
-          <div class="dz-text"><b>Перетащите фото игрушки</b> или нажмите, чтобы выбрать</div>
-          <div class="dz-hint">Живое фото из отзыва — другой фон, ракурс, свет: так и надо</div>
+          <div class="dz-text"><b>Перетащите фото игрушки</b> (до 4 ракурсов) или нажмите, чтобы выбрать</div>
+          <div class="dz-hint">Несколько фото одного объекта из отзыва — улики объединяются, поиск точнее</div>
         </div>
         <div id="progress" class="progress" hidden>
           <div class="spinner"></div>
@@ -41,13 +41,13 @@
 
       <section id="queryPreview" class="card query-preview" hidden>
         <figure>
-          <img id="qOrig" alt="исходное фото">
-          <figcaption>исходное фото</figcaption>
+          <div id="qOrigRow" class="q-row"></div>
+          <figcaption>исходные фото</figcaption>
         </figure>
         <div class="q-arrow">→</div>
         <figure>
-          <img id="qPrep" alt="подготовленное фото">
-          <figcaption>подготовленное — так «видит» модель</figcaption>
+          <div id="qPrepRow" class="q-row"></div>
+          <figcaption>подготовленные — так «видит» модель</figcaption>
         </figure>
       </section>
 

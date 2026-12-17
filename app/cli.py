@@ -44,13 +44,20 @@ def cmd_index(args, cfg):
 
 
 def cmd_search(args, cfg):
-    with open(args.photo, "rb") as f:
-        data = f.read()
+    datas = []
+    for path in args.photo:
+        with open(path, "rb") as f:
+            datas.append(f.read())
     svc = SearchService(cfg, stub=args.stub, data_dir=args.data_dir)
     svc.load_index()
     if svc.stale():
         print("ВНИМАНИЕ: индекс устарел (изменились модель/предобработка) — пересоберите: python -m app index")
-    res = svc.search_bytes(data)
+
+    if len(datas) == 1:
+        res = svc.search_bytes(datas[0])
+    else:
+        print("Мульти-запрос: %d фото — скор товара = max по всем парам «запрос × карточка»" % len(datas))
+        res = svc.search_multi_bytes(datas)
 
     print("Стадии: " + " → ".join("%s %sms" % (s["stage"], s["ms"]) for s in res["stages"]))
     print("Сравнено с %d товарами (%d фото) за %sms" % (
@@ -61,8 +68,11 @@ def cmd_search(args, cfg):
         print("Лучшее сходство: %s (ниже порога)" % _fmt_score(res["best_score"]))
     for it in res["items"]:
         print("- %s" % it["name"])
-        print("  артикул %s | сходство %s | совпало с фото №%s" % (
-            it["product_id"], _fmt_score(it["score"]), it["matched_photo_i"]))
+        extra = ""
+        if res.get("multi"):
+            extra = " | фото запроса №%d," % (it["query_i"] + 1)
+        print("  артикул %s | сходство %s | совпало с фото №%s карточки%s" % (
+            it["product_id"], _fmt_score(it["score"]), it["matched_photo_i"], extra))
         print("  %s" % it["wb_url"])
     return 0
 
@@ -98,8 +108,8 @@ def main(argv=None):
     p_index.add_argument("--data-dir", default=None, help="каталог данных (по умолчанию data/)")
     p_index.add_argument("--stub", action="store_true", help="детерминированная заглушка вместо нейросети (для тестов)")
 
-    p_search = sub.add_parser("search", help="поиск по фото")
-    p_search.add_argument("photo", help="путь к фото запроса")
+    p_search = sub.add_parser("search", help="поиск по фото (можно нескольким: объединение улик)")
+    p_search.add_argument("photo", nargs="+", help="путь(я) к фото запроса")
     p_search.add_argument("--data-dir", default=None, help="каталог данных (по умолчанию data/)")
     p_search.add_argument("--stub", action="store_true", help="stub-эмбеддер (должен совпадать с тем, чем строился индекс)")
 

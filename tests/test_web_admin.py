@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """Тесты этапа 5: SSE-стрим стадий, настройки на лету (+сохранение),
 фоновая индексация со статусом и отчётом фильтра мусора."""
+import io
 import json
 import time
 
@@ -195,3 +196,19 @@ def test_products_endpoint_filter(tmp_path):
     assert {p["id"] for p in r3["products"]} == {111}
     # без результатов
     assert client.get("/api/products?q=абракадабра").json()["total"] == 0
+
+
+def test_search_multi_endpoint(tmp_path):
+    client, svc, photos, _ = build_client(tmp_path)
+    alien = io.BytesIO()
+    from PIL import Image
+    Image.new("RGB", (48, 48), (3, 3, 3)).save(alien, "PNG")
+    r = client.post("/api/search-multi", files=[
+        ("files", ("a.png", alien.getvalue(), "image/png")),
+        ("files", ("b.png", photos[111][0], "image/png")),
+    ])
+    assert r.status_code == 200
+    res = r.json()
+    assert res["verdict"] == "exact" and res["items"][0]["product_id"] == 111
+    assert res["items"][0]["prepared_card_uri"].startswith("data:image/")
+    assert res["multi"]["num_queries"] == 2

@@ -95,52 +95,80 @@ function resultCard(it) {
   return div;
 }
 
-async function doSearch(file) {
+async function doSearch(files) {
+  const list = Array.from(files).slice(0, 4);
+  if (!list.length) return;
+  const multi = list.length > 1;
   $('progress').hidden = false;
-  $('stages').hidden = true;
-  $('stages').textContent = '';
+  $('stages').hidden = !multi ? true : false;
+  $('stages').textContent = multi ? 'мульти-запрос: ' + multi + ' фото (стадии: обработка каждого + решение)' : '';
   $('verdict').hidden = true;
   $('results').innerHTML = '';
-  // блок «ваш запрос»: исходное фото сразу, подготовленное — после ответа конвейера (D7)
+  // блок «ваш запрос»: исходные фото сразу, подготовленные — после ответа конвейера (D7)
   const qp = $('queryPreview');
   qp.hidden = false;
-  $('qOrig').src = URL.createObjectURL(file);
-  $('qPrep').removeAttribute('src');
-  $('qPrep').classList.add('pending');
+  const origRow = $('qOrigRow');
+  origRow.innerHTML = '';
+  list.forEach((f) => {
+    const img = document.createElement('img');
+    img.src = URL.createObjectURL(f);
+    img.alt = 'исходное';
+    origRow.appendChild(img);
+  });
+  const prepRow = $('qPrepRow');
+  prepRow.innerHTML = '<span class="meta">обработка…</span>';
   const t0 = performance.now();
   searchTimer = setInterval(() => {
     $('timer').textContent = ((performance.now() - t0) / 1000).toFixed(1) + ' c';
   }, 100);
   try {
-    const fd = new FormData();
-    fd.append('file', file, file.name || 'query.png');
-    const resp = await fetch('/api/search-stream', { method: 'POST', body: fd });
-    if (!resp.ok) {
-      const err = await resp.json().catch(() => ({}));
-      throw new Error(err.detail || 'HTTP ' + resp.status);
-    }
-    const reader = resp.body.getReader();
-    const decoder = new TextDecoder();
-    let buf = '';
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      buf += decoder.decode(value, { stream: true });
-      let idx;
-      while ((idx = buf.indexOf('\n\n')) >= 0) {
-        const chunk = buf.slice(0, idx);
-        buf = buf.slice(idx + 2);
-        if (!chunk.startsWith('data: ')) continue;
-        const ev = JSON.parse(chunk.slice(6));
-        if (ev.type === 'stage') renderStage(ev);
-        else if (ev.type === 'result') {
-          $('qPrep').src = ev.result.prepared_query;
-          $('qPrep').classList.remove('pending');
-          renderVerdict(ev.result);
-          renderResults(ev.result);
+    let res;
+    if (!multi) {
+      // одиночный запрос — SSE-стадии как раньше
+      const fd = new FormData();
+      fd.append('file', list[0], list[0].name || 'query.png');
+      const resp = await fetch('/api/search-stream', { method: 'POST', body: fd });
+      if (!resp.ok) {
+        const err = await resp.json().catch(() => ({}));
+        throw new Error(err.detail || 'HTTP ' + resp.status);
+      }
+      const reader = resp.body.getReader();
+      const decoder = new TextDecoder();
+      let buf = '';
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buf += decoder.decode(value, { stream: true });
+        let idx;
+        while ((idx = buf.indexOf('\n\n')) >= 0) {
+          const chunk = buf.slice(0, idx);
+          buf = buf.slice(idx + 2);
+          if (!chunk.startsWith('data: ')) continue;
+          const ev = JSON.parse(chunk.slice(6));
+          if (ev.type === 'stage') renderStage(ev);
+          else if (ev.type === 'result') res = ev.result;
         }
       }
+    } else {
+      const fd = new FormData();
+      list.forEach((f) => fd.append('files', f, f.name || 'query.png'));
+      const resp = await fetch('/api/search-multi', { method: 'POST', body: fd });
+      if (!resp.ok) {
+        const err = await resp.json().catch(() => ({}));
+        throw new Error(err.detail || 'HTTP ' + resp.status);
+      }
+      res = await resp.json();
+      $('stages').textContent = res.stages.map((s) => s.stage + ' ' + s.ms + ' мс').join(' → ');
     }
+    prepRow.innerHTML = '';
+    (res.prepared_query_all || []).forEach((uri) => {
+      const img = document.createElement('img');
+      img.src = uri;
+      img.alt = 'подготовленное';
+      prepRow.appendChild(img);
+    });
+    renderVerdict(res);
+    renderResults(res);
   } catch (e) {
     $('results').innerHTML = '<div class="err-msg">Ошибка: ' + escapeHtml(e.message) + '</div>';
   } finally {
@@ -158,7 +186,7 @@ function setupUpload() {
   const dz = $('dropzone');
   const input = $('fileInput');
   dz.addEventListener('click', () => input.click());
-  input.addEventListener('change', () => input.files[0] && doSearch(input.files[0]));
+  input.addEventListener('change', () => input.files.length && doSearch(input.files));
   ['dragenter', 'dragover'].forEach((ev) => dz.addEventListener(ev, (e) => {
     e.preventDefault();
     dz.classList.add('drag');
@@ -168,8 +196,7 @@ function setupUpload() {
     dz.classList.remove('drag');
   }));
   dz.addEventListener('drop', (e) => {
-    const f = e.dataTransfer.files[0];
-    if (f) doSearch(f);
+    if (e.dataTransfer.files.length) doSearch(e.dataTransfer.files);
   });
 }
 

@@ -114,7 +114,7 @@ class SearchService:
                                    "ms": round(compare_ms, 1)})
 
         verdict = self._decide(ranked)
-        result = self._build_result(prepared, verdict, ranked, n_rows, compare_ms)
+        result = self._build_result([image_to_data_uri(prepared)], verdict, ranked, n_rows, compare_ms)
         yield from stage("решение")
         result["stages"] = stages
         yield {"type": "result", "result": result}
@@ -130,6 +130,52 @@ class SearchService:
             else:
                 result = ev["result"]
         result["stages"] = stages
+        return result
+
+    def search_multi_bytes(self, datas):
+        """Несколько фото одного объекта (живые отзывы часто многоракурсные)
+        → объединение улик: скор товара = max по всем парам
+        «фото запроса × фото карточки». Вердикт решается один раз на объединённых
+        скорах. Возвращает обычный результат + prepared_query_all."""
+        if not self.ready():
+            raise RuntimeError("индекс не загружен")
+        if not datas:
+            raise ValueError("пустой список фото")
+        t0 = time.time()
+        stages = []
+        merged = {}  # product_id → ranked-запись с лучшим скором
+        prepared_uris = []
+        n_rows = 0
+
+        for qi, data in enumerate(datas):
+            prepared = preprocess.preprocess(data, self.cfg.get("preprocess", {}))
+            vec = self.embedder.embed_batch([prepared])[0]
+            prepared_uris.append(image_to_data_uri(prepared))
+            ranked, n_rows = index_mod.search_index(
+                vec, self.matrix, self.meta,
+                top_k=max(3, int(self.cfg.get("decision", {}).get("top_k", 3))))
+            for r in ranked:
+                cur = merged.get(r["product_id"])
+                if cur is None or r["score"] > cur["score"]:
+                    merged[r["product_id"]] = {**r, "query_i": qi}
+            stages.append({"stage": "фото %d" % (qi + 1),
+                           "ms": round((time.time() - t0) * 1000, 1)})
+
+        ranked_merged = sorted(merged.values(), key=lambda r: -r["score"])
+        ranked_merged = ranked_merged[:max(3, int(self.cfg.get("decision", {}).get("top_k", 3)))]
+        compare_ms = (time.time() - t0) * 1000
+        stages.append({"stage": "решение", "ms": round(compare_ms, 1)})
+
+        verdict = self._decide(ranked_merged)
+        result = self._build_result(prepared_uris, verdict, ranked_merged, n_rows, compare_ms)
+        result["stages"] = stages
+        result["multi"] = {"num_queries": len(datas), "num_photos": n_rows}
+        result["compared"] = {
+            "rows": int(n_rows),
+            "products": self.meta["num_products"],
+            "ms": round(compare_ms, 1),
+            "queries": len(datas),
+        }
         return result
 
     def _decide(self, ranked):
@@ -151,7 +197,7 @@ class SearchService:
                 }
         return verdict
 
-    def _build_result(self, prepared, verdict, ranked, n_rows, compare_ms):
+    def _build_result(self, prepared_uris, verdict, ranked, n_rows, compare_ms):
         items = []
         for it in verdict["items"]:
             product = self._product(it["product_id"])
@@ -163,9 +209,11 @@ class SearchService:
                 "score": round(it["score"], 4),
                 "confidence_pct": round(it["score"] * 100, 1),
                 "matched_photo_i": it["matched_photo_i"],
+                "query_i": it.get("query_i", 0),
                 "file": it.get("file"),
                 "photos": product.get("photos", []),
             })
+        best_q = ranked[0].get("query_i", 0) if ranked else 0
         return {
             "verdict": verdict["verdict"],
             "verdict_text": {
@@ -181,7 +229,8 @@ class SearchService:
                 "products": self.meta["num_products"],
                 "ms": round(compare_ms, 1),
             },
-            "prepared_query": image_to_data_uri(prepared),
+            "prepared_query": prepared_uris[best_q] if prepared_uris else None,
+            "prepared_query_all": prepared_uris,
             "model": self.meta["model"],
             "index_stale": self.stale(),
         }
