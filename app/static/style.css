@@ -81,11 +81,10 @@ footer { text-align: center; color: var(--muted); font-size: 12px; padding: 20px
 .err-msg { background: #fef2f2; color: var(--err); border: 1px solid #fecaca; border-radius: 12px; padding: 12px 16px; }
 .warn-msg { background: #fff7ed; color: var(--warn); border: 1px solid #fcd34d; border-radius: 12px; padding: 10px 16px; font-size: 13px; }
 
-/* вкладки: полоса на всю ширину, привязана к шапке; пункты — в пределах контентной области */
+/* вкладки: полоса на всю ширину, отделена от шапки её тонкой границей; пункты — в контентной области */
 .tabs {
   background: var(--card);
   border-bottom: 1px solid var(--border);
-  margin-top: -1px; /* слиться с границей шапки */
 }
 .tabs-inner { max-width: 960px; margin: 0 auto; padding: 8px 20px; display: flex; gap: 8px; }
 .tab {
