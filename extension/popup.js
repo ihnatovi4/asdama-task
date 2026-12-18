@@ -31,6 +31,12 @@ async function refresh() {
   if (document.activeElement !== document.getElementById('ingest')) {
     document.getElementById('ingest').value = state.ingest;
   }
+  const ev = await chrome.runtime.sendMessage({ type: 'wb-eval-state' });
+  if (ev && ev.ok) {
+    document.getElementById('evalCounts').textContent =
+      ev.count + ' фото · ' + ev.products + ' товаров';
+    document.getElementById('evalError').textContent = ev.lastError || '';
+  }
 }
 
 /* Автосохранение настроек без кнопки «Сохранить» (0.2.3): адрес — при выходе
@@ -82,6 +88,45 @@ document.getElementById('postBtn').addEventListener('click', async () => {
 document.getElementById('clearBtn').addEventListener('click', async () => {
   await chrome.runtime.sendMessage({ type: 'wb-clear' });
   setStatus('накопленное очищено', 'ok');
+  refresh();
+});
+
+/* ---- eval-набор (D39): фото из отзывов, отправка манифеста на /ingest-eval ---- */
+
+document.getElementById('evalPostBtn').addEventListener('click', async () => {
+  const btn = document.getElementById('evalPostBtn');
+  btn.disabled = true;
+  setStatus('отправка eval-набора…');
+  await chrome.runtime.sendMessage({
+    type: 'wb-set-config',
+    ingest: document.getElementById('ingest').value, // адрес тот же, путь подставит background
+  });
+  const res = await chrome.runtime.sendMessage({ type: 'wb-eval-post' });
+  btn.disabled = false;
+  if (res && res.ok) {
+    const saved = typeof res.saved === 'number' ? res.saved : '?';
+    const dup = typeof res.duplicates === 'number' ? (' · дублей ' + res.duplicates) : '';
+    setStatus('сервер сохранил ' + saved + ' фото' + dup + ' → eval/photos/', 'ok');
+  } else {
+    setStatus('ошибка: ' + ((res && (res.error || 'HTTP ' + res.status)) || 'нет ответа'), 'err');
+  }
+  refresh();
+});
+
+document.getElementById('evalFileBtn').addEventListener('click', async () => {
+  const res = await chrome.runtime.sendMessage({ type: 'wb-eval-export' });
+  if (!res || !res.ok) return setStatus(res && res.error ? res.error : 'ошибка экспорта', 'err');
+  const blob = new Blob([JSON.stringify(res.export, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const stamp = new Date().toISOString().replace(/[:T]/g, '-').slice(0, 19);
+  chrome.downloads.download({ url, filename: `wb-asdama-eval-manifest-${stamp}.json`, saveAs: true }, () => {
+    setStatus('манифест сохраняется — скачайте его: python -m app ingest-eval <файл>', 'ok');
+  });
+});
+
+document.getElementById('evalClearBtn').addEventListener('click', async () => {
+  await chrome.runtime.sendMessage({ type: 'wb-eval-clear' });
+  setStatus('eval-набор очищен', 'ok');
   refresh();
 });
 

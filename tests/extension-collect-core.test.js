@@ -115,3 +115,56 @@ test('installCaptureHook: отказ вне браузерной среды', ()
   // в node нет window — установщик не должен падать
   assert.equal(WBCollect.installCaptureHook(() => {}), false);
 });
+
+/* ---- eval-набор (D40): артикул из URL, превью→полная, манифест ---- */
+
+test('nmFromPageUrl: карточка /catalog/<id>/detail.aspx и /product/<id>', () => {
+  assert.equal(WBCollect.nmFromPageUrl('https://www.wildberries.ru/catalog/1241395435/detail.aspx?size=1'), 1241395435);
+  assert.equal(WBCollect.nmFromPageUrl('https://www.wildberries.ru/product/1241395435'), 1241395435);
+  assert.equal(WBCollect.nmFromPageUrl('https://www.wildberries.ru/catalog/zdorove/v2/tags/asdama'), null);
+  assert.equal(WBCollect.nmFromPageUrl('https://www.wildberries.ru/'), null);
+  assert.equal(WBCollect.nmFromPageUrl(null), null);
+});
+
+test('fullSizeUrl: превью ms/sm/ls/md/xs → fs, полная и чужие URL — как есть', () => {
+  const base = 'https://mns-feedback-uuid-06-cdn-04.geobasket.net/d1900c3f-b527-4579-a52a-b87e1636b85f';
+  assert.equal(WBCollect.fullSizeUrl(base + '/ms.webp'), base + '/fs.webp');
+  assert.equal(WBCollect.fullSizeUrl(base + '/SM.JPG'), base + '/fs.JPG');
+  assert.equal(WBCollect.fullSizeUrl(base + '/ls.png?x=1'), base + '/fs.png');
+  assert.equal(WBCollect.fullSizeUrl(base + '/fs.webp'), base + '/fs.webp');
+  // размерные токены фото карточек (c516x688, big, 448x...) не трогаем
+  assert.equal(WBCollect.fullSizeUrl('https://mns-basket-cdn-02.geobasket.net/vol1/part1/1/images/c516x688.webp'),
+               'https://mns-basket-cdn-02.geobasket.net/vol1/part1/1/images/c516x688.webp');
+  assert.equal(WBCollect.fullSizeUrl('https://x.example/photo.webp'), 'https://x.example/photo.webp');
+  assert.equal(WBCollect.fullSizeUrl(''), '');
+});
+
+test('mergeEvalItems: дедуп по url, требует числовой nm, возвращает добавленное', () => {
+  const list = [];
+  let added = WBCollect.mergeEvalItems(list, [
+    { url: 'https://a/fs.webp', nm: 1241395435, ts: 100 },
+    { url: 'https://b/fs.webp', nm: 1241395435, ts: 101 },
+  ]);
+  assert.equal(added, 2);
+  // тот же url — не добавится
+  added = WBCollect.mergeEvalItems(list, [{ url: 'https://a/fs.webp', nm: 1241395435 }]);
+  assert.equal(added, 0);
+  // без числового артикула / пустой url — отбрасывается
+  added = WBCollect.mergeEvalItems(list, [
+    { url: 'https://c/fs.webp', nm: 'str' },
+    { url: '', nm: 1 },
+    { url: 'https://d/fs.webp' },
+  ]);
+  assert.equal(added, 0);
+  assert.equal(list.length, 2);
+  assert.deepEqual(list[0], { url: 'https://a/fs.webp', nm: 1241395435, ts: 100, page: null });
+});
+
+test('buildEvalExport: схема манифеста и состав items', () => {
+  const list = [{ url: 'https://a/fs.webp', nm: 123456789, ts: 42, page: 'https://wb.ru/catalog/123456789/detail.aspx' }];
+  const ex = WBCollect.buildEvalExport(list, { source: 'extension' });
+  assert.equal(ex.schema, 'asdama-eval-manifest');
+  assert.equal(ex.version, 1);
+  assert.equal(ex.count, 1);
+  assert.deepEqual(ex.items, [{ url: 'https://a/fs.webp', nm: 123456789, ts: 42, page: 'https://wb.ru/catalog/123456789/detail.aspx' }]);
+});

@@ -44,6 +44,18 @@
       <button id="fileBtn">Экспорт в файл</button>
       <button id="clearBtn" class="danger">Очистить</button>
     </div>
+    <hr style="border:none;border-top:1px solid #eee;margin:10px 0;">
+    <label for="evalButtons" style="margin-top:0;">eval-набор — фото из отзывов для оценки качества</label>
+    <div class="meta" id="evalCounts">0 фото · 0 товаров</div>
+    <div class="meta" id="evalHint">правый клик на фото отзыва → «Добавить в eval-набор» (со страницы карточки)</div>
+    <div class="meta" id="evalError" style="color:#c0392b;"></div>
+    <div class="row" id="evalButtons">
+      <button id="evalPostBtn" class="primary">Отправить на сервер</button>
+    </div>
+    <div class="row">
+      <button id="evalFileBtn">Экспорт в файл</button>
+      <button id="evalClearBtn" class="danger">Очистить</button>
+    </div>
     <div id="status"></div>
   </section>
   <script src="popup.js"></script>

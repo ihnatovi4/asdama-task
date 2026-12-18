@@ -109,6 +109,53 @@
     };
   }
 
+  // ---------------------------------------------------------------- eval-набор
+  // Сбор живых фото из отзывов (ground truth = артикул из URL карточки).
+  // D40: пункт контекстного меню на фото; доставка — манифест URL, скачивает
+  // наше приложение (/ingest-eval или CLI ingest-eval). Фото в base не попадают.
+
+  // nmID из URL карточки: /catalog/<id>/detail.aspx (классика) или /product/<id>.
+  function nmFromPageUrl(url) {
+    const m = String(url || '').match(/\/catalog\/(\d{6,})\/detail\.aspx|\/product\/(\d{6,})/);
+    if (!m) return null;
+    return Number(m[1] || m[2]);
+  }
+
+  // Превью → полная картинка того же фото: на CDN отзывов превью — короткий
+  // суффикс имени (ms.webp ≈ 5 КБ), полная — fs.webp (факт 2026-12-18: 4.9 vs
+  // 46.5 КБ на одном UUID-пути). Суффикс меняем только у известной «размерной»
+  // пары букв перед расширением; уже fs/неизвестные имена — как есть.
+  function fullSizeUrl(url) {
+    const u = String(url || '');
+    return u.replace(/\/(?:ms|sm|ls|md|xs)\.(webp|jpe?g|png)(?:[?#].*)?$/i, '/fs.$1');
+  }
+
+  // Дедуп по URL, «первый выигрыш» (как mergeInto). Возвращает число добавленных.
+  function mergeEvalItems(list, items) {
+    let added = 0;
+    const seen = new Set(list.map((it) => it.url));
+    for (const it of items || []) {
+      if (!it || typeof it.url !== 'string' || !it.url || seen.has(it.url)) continue;
+      if (typeof it.nm !== 'number') continue;
+      seen.add(it.url);
+      list.push({ url: it.url, nm: it.nm, ts: it.ts || Date.now(), page: it.page || null });
+      added += 1;
+    }
+    return added;
+  }
+
+  // Манифест для приложения: список URL + артикулов. Файлы качает сервер/CLI.
+  function buildEvalExport(list, meta) {
+    return {
+      schema: 'asdama-eval-manifest',
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      source: meta.source || 'extension',
+      count: list.length,
+      items: list.map((it) => ({ url: it.url, nm: it.nm, ts: it.ts || null, page: it.page || null })),
+    };
+  }
+
   // Ставит обёртки fetch/XHR в MAIN world. Своих запросов не делает ни одного —
   // только клонирует ответы, которые страница сама запросила.
   function installCaptureHook(sink) {
@@ -171,6 +218,10 @@
     mergeInto,
     buildExport,
     installCaptureHook,
+    nmFromPageUrl,
+    fullSizeUrl,
+    mergeEvalItems,
+    buildEvalExport,
   };
   root.WBCollect = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

@@ -117,6 +117,32 @@ def cmd_evaluate(args, cfg):
     return 0
 
 
+def cmd_ingest_eval(args, cfg):
+    """Манифест eval-набора (файл из расширения, D40) → скачивание фото в
+    eval/photos/<артикул>-<N>. Фото «не из базы»: в базу и индекс не попадают."""
+    import json as _json
+
+    from . import eval_ingest
+    try:
+        with open(args.manifest, "r", encoding="utf-8") as f:
+            payload = _json.load(f)
+    except Exception as e:
+        print("Не удалось прочитать манифест: %s" % e)
+        return 1
+    try:
+        summary = eval_ingest.ingest_manifest(payload, eval_dir=args.eval_dir)
+    except ValueError as e:
+        print("Манифест отклонён: %s" % e)
+        return 1
+    print("Сохранено: %d · дублей: %d · ошибок: %d" % (
+        summary["saved"], summary["duplicates"], len(summary["errors"])))
+    for e in summary["errors"]:
+        print("  ошибка: %s — %s" % (e["url"], e["error"]))
+    print("Фото в eval/photos — проверьте и при необходимости переименуйте "
+          "(формат <артикул>-<N>, артикул = ground truth).")
+    return 0
+
+
 def cmd_llm(args, cfg):
     """Настройка LLM-арбитра (D38) из CLI: статус / параметры / ключ."""
     from .config import DEFAULT_CONFIG_PATH
@@ -226,11 +252,18 @@ def main(argv=None):
     p_llm_key = llm_sub.add_parser("set-key", help="сохранить ключ API в llm.key (вне git)")
     p_llm_key.add_argument("--key", default=None, help="ключ (иначе скрытый ввод)")
 
+    p_ingest_eval = sub.add_parser(
+        "ingest-eval",
+        help="манифест eval-набора из расширения → скачать фото в eval/photos (D40)")
+    p_ingest_eval.add_argument("manifest", help="JSON-манифест (файл из popup: «Экспорт в файл»)")
+    p_ingest_eval.add_argument("--eval-dir", default="eval/photos",
+                               help="каталог живых фото (<артикул>-<N>.jpg)")
+
     args = ap.parse_args(argv)
     cfg = load_config(args.config)
     return {"index": cmd_index, "search": cmd_search, "serve": cmd_serve,
             "evaluate": cmd_evaluate, "build-db": cmd_build_db,
-            "llm": cmd_llm}[args.cmd](args, cfg)
+            "llm": cmd_llm, "ingest-eval": cmd_ingest_eval}[args.cmd](args, cfg)
 
 
 if __name__ == "__main__":

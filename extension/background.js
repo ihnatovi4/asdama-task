@@ -1,16 +1,59 @@
 /* background.js — service worker: копит товары в chrome.storage (переживает засыпание),
  * бейдж = число уникальных товаров, экспорт/POST/настройки по запросам popup.
- * Своих запросов к WB не делает; POST — только на локальный адрес приёма (D11/D19). */
+ * Своих запросов к WB не делает; POST — только на локальный адрес приёма (D11/D19).
+ * 0.3.0 (D40): eval-набор — контекстное меню на фото отзыва, манифест URL +
+ * артикулов, доставка на /ingest-eval (или файл-манифест). */
 'use strict';
 
 importScripts('collect_core.js');
 
 const BADGE_COLOR = '#7c3aed';
+const EVAL_MENU_ID = 'eval-add-photo';
+const EVAL_BADGE_OK = '#1e8e3e';
+const EVAL_BADGE_ERR = '#c0392b';
 
 function badgeCount(n) {
   chrome.action.setBadgeText({ text: n > 0 ? String(n) : '' });
   chrome.action.setBadgeBackgroundColor({ color: BADGE_COLOR });
 }
+
+// Короткий отклик на добавление фото: зелёный ✓N / красный ! с возвратом бейджа.
+function badgeFlash(text, color, ms) {
+  chrome.action.setBadgeText({ text });
+  chrome.action.setBadgeBackgroundColor({ color });
+  setTimeout(() => {
+    chrome.storage.local.get('products', (st) => {
+      badgeCount(Object.keys(st.products || {}).length);
+    });
+  }, ms || 1500);
+}
+
+// Пункт контекстного меню — единственный новый канал сбора (D40).
+chrome.runtime.onInstalled.addListener(() => {
+  chrome.contextMenus.create(
+    { id: EVAL_MENU_ID, title: 'Добавить фото в eval-набор', contexts: ['image'] },
+    () => void chrome.runtime.lastError, // «duplicate id» при перезагрузке — не ошибка
+  );
+});
+
+chrome.contextMenus.onClicked.addListener(async (info, tab) => {
+  if (info.menuItemId !== EVAL_MENU_ID || !info.srcUrl) return;
+  const pageUrl = tab && tab.url ? tab.url : null;
+  const nm = WBCollect.nmFromPageUrl(pageUrl);
+  if (nm === null) {
+    // ground truth (артикул) не распознан — фото без него в eval не берём
+    badgeFlash('!', EVAL_BADGE_ERR);
+    await chrome.storage.local.set({ lastEvalError: 'откройте страницу карточки товара — из её URL берётся артикул' });
+    return;
+  }
+  const st = await chrome.storage.local.get('evalItems');
+  const list = st.evalItems || [];
+  const added = WBCollect.mergeEvalItems(list, [
+    { url: WBCollect.fullSizeUrl(info.srcUrl), nm, ts: Date.now(), page: pageUrl },
+  ]);
+  await chrome.storage.local.set({ evalItems: list, lastEvalError: null });
+  badgeFlash(added ? '✓' + list.length : '=', EVAL_BADGE_OK);
+});
 
 // Восстановить бейдж после пробуждения SW.
 chrome.storage.local.get('products', (st) => {
@@ -155,6 +198,56 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           } catch (e) {
             sendResponse({ ok: false, error: String((e && e.message) || e) + ' → ' + target });
           }
+          break;
+        }
+        case 'wb-eval-state': {
+          const st = await chrome.storage.local.get(['evalItems', 'lastEvalError']);
+          const list = st.evalItems || [];
+          sendResponse({
+            ok: true,
+            count: list.length,
+            products: new Set(list.map((it) => it.nm)).size,
+            lastError: st.lastEvalError || null,
+          });
+          break;
+        }
+        case 'wb-eval-export': {
+          const st = await chrome.storage.local.get('evalItems');
+          const list = st.evalItems || [];
+          if (!list.length) {
+            sendResponse({ ok: false, error: 'eval-набор пуст' });
+            break;
+          }
+          sendResponse({ ok: true, export: WBCollect.buildEvalExport(list, { source: 'extension' }) });
+          break;
+        }
+        case 'wb-eval-post': {
+          const st = await chrome.storage.local.get(['evalItems', 'ingest']);
+          const list = st.evalItems || [];
+          if (!list.length) {
+            sendResponse({ ok: false, error: 'eval-набор пуст — правый клик на фото отзыва' });
+            break;
+          }
+          // тот же адрес приёма, что у каталога: .../ingest → .../ingest-eval
+          const base = String(st.ingest || '').trim().replace(/\/+$/, '').replace(/\/ingest$/, '');
+          const target = (base || 'http://127.0.0.1:8765') + '/ingest-eval';
+          const body = WBCollect.buildEvalExport(list, { source: 'extension' });
+          try {
+            const res = await fetch(target, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(body),
+            });
+            const data = res.ok ? await res.json().catch(() => ({})) : {};
+            sendResponse({ ok: res.ok, status: res.status, target, ...data });
+          } catch (e) {
+            sendResponse({ ok: false, error: String((e && e.message) || e) + ' → ' + target });
+          }
+          break;
+        }
+        case 'wb-eval-clear': {
+          await chrome.storage.local.remove(['evalItems', 'lastEvalError']);
+          sendResponse({ ok: true });
           break;
         }
         default:
