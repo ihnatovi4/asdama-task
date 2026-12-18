@@ -159,14 +159,14 @@
         <div class="settings-grid">
           <label>Порог точного совпадения <input type="number" id="cfg_t_exact" step="0.01" min="0" max="1">
             <span class="hint">сходство ≥ порога и достаточный отрыв → «точное совпадение»</span></label>
-          <label>Порог «нескольких вариантов» <input type="number" id="cfg_t_match" step="0.01" min="0" max="1">
-            <span class="hint">сходство ≥ порога, но ниже порога точности → до 3 карточек-кандидатов</span></label>
           <label>Минимальный отрыв для точного совпадения <input type="number" id="cfg_margin" step="0.01" min="0" max="1">
             <span class="hint">насколько лидер должен опережать второй результат, чтобы исход был «точное совпадение»</span></label>
-          <label>Макс. карточек в «нескольких вариантах» <input type="number" id="cfg_top_k" step="1" min="1" max="3">
-            <span class="hint">сколько карточек-кандидатов показывать</span></label>
+          <label>Порог «нескольких вариантов» <input type="number" id="cfg_t_match" step="0.01" min="0" max="1">
+            <span class="hint">сходство ≥ порога, но ниже порога точности → до 3 карточек-кандидатов</span></label>
           <label>Отрыв лидера для одного варианта <input type="number" id="cfg_variant_gap" step="0.01" min="0" max="1">
             <span class="hint">если лидер опережает остальных на столько — показать только его; 0 — показывать все</span></label>
+          <label>Макс. карточек в «нескольких вариантах» <input type="number" id="cfg_top_k" step="1" min="1" max="3">
+            <span class="hint">сколько карточек-кандидатов показывать</span></label>
         </div>
         <div class="row">
           <button id="applyCfg" class="primary">Применить и сохранить</button>
