@@ -40,7 +40,8 @@
 - Все веса — внутри репо в `work/models/` (вне git): `huggingface/hub` + `huggingface/xet` (1.2 ГБ, перенесены из `~/.cache/huggingface`; Marqo-B, DINOv2 vits14/base, SigLIP), `u2net/` (rembg — скачается при первом включении удаления фона), `open_clip/` (не-HF веса по тегу, напр. ViT-B-32).
 - Пути задаёт `app/model_cache.py` (env: `HF_HUB_CACHE`, `HF_XET_CACHE`, `U2NET_HOME` через `setdefault`; open_clip — `cache_dir`-параметр); пользовательские env не переопределяются.
 - В `~/.cache` из проектного осталось только: `uv` (общий кэш пакетов uv, используется и другими проектами — не переносили). Служебный `.agent_harnesses.json` в `~/.cache/huggingface` — ZCode, не наш.
-- Нюанс: `HF_HUB_OFFLINE=1` с этим кэшем не работает (hf_hub 2.8.0 требует etag HEAD-сверку) — приложению не нужно.
+- ~~Нюанс: `HF_HUB_OFFLINE=1` с этим кэшем не работает~~ — опровергнуто живым прогоном (D49): офлайн работает, см. ниже.
+- Предупреждения при каждом запуске (D49, 2026-12-18): `open_clip-torch 3.3.0` тянет transformers 5.x как обязательную зависимость, та требует torch ≥ 2.6 (на Intel Mac потолок 2.2.2 — D27; transformers в рантайме не используется) — шум гасится `TRANSFORMERS_VERBOSITY=error` из `app/model_cache.py`. Повторные запуски — офлайн из кэша: `set_hf_offline_if_cached` ставит `HF_HUB_OFFLINE=1` при закэшированном снапшоте (до импорта open_clip/timm); форсировать онлайн — `HF_HUB_OFFLINE=0`.
 
 ## Внешний репозиторий GitHub (2026-12-18)
 - Remote: `git@github.com:ihnatovi4/asdama-task.git` (private). Вся история запушена (86 коммитов, голова = актуальный `main`).

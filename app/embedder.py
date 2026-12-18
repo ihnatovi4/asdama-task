@@ -8,7 +8,7 @@ import hashlib
 
 import numpy as np
 
-from .model_cache import OPEN_CLIP_CACHE  # noqa: F401 — env-кэши до ленивых импортов
+from .model_cache import OPEN_CLIP_CACHE, set_hf_offline_if_cached
 
 # имя в config.yaml → репозиторий/идентификатор модели (финальный выбор — после eval, день 2)
 MODEL_REPOS = {
@@ -56,6 +56,9 @@ class OpenClipEmbedder(Embedder):
     нашим конвейером — от модели берём только mean/std нормализации."""
 
     def __init__(self, repo, device="cpu"):
+        # офлайн при закэшированных весах (D49) — до импорта open_clip:
+        # hf_hub фиксирует env при первом импорте
+        set_hf_offline_if_cached(repo, OPEN_CLIP_CACHE)
         import torch
         import open_clip
         from torchvision.transforms import Normalize
@@ -108,6 +111,9 @@ class TimmEmbedder(Embedder):
     """
 
     def __init__(self, model_id, device="cpu", img_size=None):
+        # офлайн при закэшированных весах (D49) — до импорта timm (веса timm
+        # лежат в HF-кэше, репозиторий «timm/<модель>»)
+        set_hf_offline_if_cached("timm/" + model_id)
         import torch
         import timm
         from timm.data import resolve_model_data_config
