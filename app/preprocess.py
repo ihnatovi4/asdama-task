@@ -93,30 +93,3 @@ def preprocess(data, cfg):
     pad = border_color(img)
     size = int(cfg.get("input_size", 224))
     return letterbox(img, size, pad)
-
-
-# TTA-аугментации запроса (D32): объект в живых отзывах бывает чуть повёрнут —
-# замер 2026-12-18 на живой базе: strict 13% → 30%, top-3 43% → 50%.
-TTA_AUGS = (
-    ("flip", lambda im: im.transpose(Image.FLIP_LEFT_RIGHT)),
-    ("rot+8", lambda im: im.rotate(8, expand=True, fillcolor=(255, 255, 255))),
-    ("rot-8", lambda im: im.rotate(-8, expand=True, fillcolor=(255, 255, 255))),
-    ("rot+15", lambda im: im.rotate(15, expand=True, fillcolor=(255, 255, 255))),
-    ("rot-15", lambda im: im.rotate(-15, expand=True, fillcolor=(255, 255, 255))),
-)
-
-
-def query_views(data, cfg):
-    """TTA-вью запроса (только сторона поиска, индекс не затрагивает): флип и
-    малые повороты на ИСХОДНОМ фото — предобработка каждой вью выполняется
-    заново (границы объекта ищутся после трансформации). Оригинал добавляет
-    вызывающий код: возвращает None при выключенном tta, иначе 5 PNG-вью."""
-    if not cfg.get("tta"):
-        return None
-    img = load_image(data)
-    out = []
-    for _, aug in TTA_AUGS:
-        buf = io.BytesIO()
-        aug(img).save(buf, format="PNG")
-        out.append(buf.getvalue())
-    return out

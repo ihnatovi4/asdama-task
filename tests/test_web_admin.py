@@ -212,14 +212,3 @@ def test_search_multi_endpoint(tmp_path):
     assert res["verdict"] == "exact" and res["items"][0]["product_id"] == 111
     assert res["items"][0]["prepared_card_uri"].startswith("data:image/")
     assert res["multi"]["num_queries"] == 2
-
-
-def test_config_tta_toggle_not_stale(tmp_path):
-    """preprocess.tta (D32) применяется на лету и НЕ помечает индекс устаревшим:
-    TTA размножает вью только на стороне запроса, эмбеддинги базы не меняются."""
-    client, svc, photos, _ = build_client(tmp_path)
-    r = client.post("/api/config", json={"preprocess": {"tta": False}})
-    assert r.status_code == 200
-    assert "preprocess.tta" in r.json()["changed"]
-    assert svc.cfg["preprocess"]["tta"] is False
-    assert not svc.stale()

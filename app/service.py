@@ -82,58 +82,22 @@ class SearchService:
         ])
         self.prototype_matrix = mat.astype(np.float32)
 
-    def _rank_full(self, vec):
-        """Скор КАЖДОГО товара по одному вектору: {product_id: (score, photo_i, file)}.
-        Режим агрегации (D31): max по фото | прототип товара (matched_photo_i=None)."""
-        import numpy as _np
-        vec = _np.asarray(vec, dtype=_np.float32)
-        if self.prototype_mode:
-            sims = self.prototype_matrix @ vec
-            return {pid: (float(sims[i]), None, None)
-                    for i, pid in enumerate(self.prototype_pids)}
-        sims = self.matrix @ vec
-        best = {}
-        for row, it in enumerate(self.meta["items"]):
-            pid = it["product_id"]
-            s = float(sims[row])
-            if pid not in best or s > best[pid][0]:
-                best[pid] = (s, it["photo_i"], it["file"])
-        return best
-
-    def _rank(self, vec, top_k, query_i=0):
+    def _rank(self, vec, top_k):
         """Ранжирование товаров по вектору запроса с учётом режима агрегации.
         Возвращает (ranked, n_rows): ranked = [{product_id, score,
         matched_photo_i, file, query_i}] для top_k."""
-        best = self._rank_full(vec)
-        ranked = [
-            {"product_id": pid, "score": s, "matched_photo_i": pi, "file": f,
-             "query_i": query_i}
-            for pid, (s, pi, f) in best.items()
-        ]
-        ranked.sort(key=lambda r: -r["score"])
-        return ranked[:top_k], len(self.meta["items"])
-
-    def _rank_multi(self, vec_lists, top_k):
-        """Несколько векторов запроса (несколько фото и/или TTA-вью, D32):
-        скор товара = max по всем парам «вью × фото». Возвращает
-        (ranked, n_rows, best_src), best_src = (query_i, view_i) вью-победителя
-        топ-1 — для показа подготовленной картинки."""
-        merged = {}  # product_id → (score, photo_i, file, query_i, view_i)
-        for qi, vecs in enumerate(vec_lists):
-            for vi, vec in enumerate(vecs):
-                best = self._rank_full(vec)
-                for pid, (s, pi, f) in best.items():
-                    if pid not in merged or s > merged[pid][0]:
-                        merged[pid] = (s, pi, f, qi, vi)
-        ranked = [
-            {"product_id": pid, "score": s, "matched_photo_i": pi, "file": f,
-             "query_i": qi}
-            for pid, (s, pi, f, qi, vi) in merged.items()
-        ]
-        ranked.sort(key=lambda r: -r["score"])
-        top = ranked[:top_k]
-        best_src = (top[0]["query_i"], merged[top[0]["product_id"]][4]) if top else (0, 0)
-        return top, len(self.meta["items"]), best_src
+        import numpy as _np
+        if self.prototype_mode:
+            sims = self.prototype_matrix @ _np.asarray(vec, dtype=_np.float32)
+            order = _np.argsort(-sims)[:top_k]
+            ranked = []
+            for i in order:
+                pid = self.prototype_pids[i]
+                ranked.append({"product_id": pid, "score": float(sims[i]),
+                               "matched_photo_i": None, "file": None, "query_i": 0})
+            return ranked, len(self.prototype_pids)
+        ranked, n_rows = index_mod.search_index(vec, self.matrix, self.meta, top_k=top_k)
+        return ranked, n_rows
 
     def ready(self):
         return self.matrix is not None
@@ -163,9 +127,7 @@ class SearchService:
     def search_stream(self, data):
         """Байты фото → генератор событий поиска (для SSE-стрима веба, web-ui п.4):
         {type:'stage', stage, ms} по мере прохождения конвейера, затем
-        {type:'result', result}. Стадии честные: сравнение — один проход по N.
-        TTA (D32): запрос размножается на вью (оригинал + флип/повороты),
-        скор товара = max по вью × фото."""
+        {type:'result', result}. Стадии честные: сравнение — один проход по N."""
         if not self.ready():
             raise RuntimeError("индекс не загружен")
         t0 = time.time()
@@ -179,27 +141,21 @@ class SearchService:
 
         yield from stage("приём")
 
-        ppcfg = self.cfg.get("preprocess", {})
-        view_datas = [data] + (preprocess.query_views(data, ppcfg) or [])
-        prepared = [preprocess.preprocess(d, ppcfg) for d in view_datas]
-        yield from stage("предобработка", views=len(view_datas))
+        prepared = preprocess.preprocess(data, self.cfg.get("preprocess", {}))
+        yield from stage("предобработка")
 
-        vecs = list(self.embedder.embed_batch(prepared))
+        vec = self.embedder.embed_batch([prepared])[0]
         yield from stage("эмбеддинг")
 
         t1 = time.time()
-        top_k = max(3, int(self.cfg.get("decision", {}).get("top_k", 3)))
-        ranked, n_rows, (best_qi, best_vi) = self._rank_multi([vecs], top_k)
+        ranked, n_rows = self._rank(vec, max(3, int(self.cfg.get("decision", {}).get("top_k", 3))))
         compare_ms = (time.time() - t1) * 1000
         yield from stage("сравнение",
                          compared={"rows": int(n_rows), "products": self.meta["num_products"],
                                    "ms": round(compare_ms, 1)})
 
         verdict = self._decide(ranked)
-        result = self._build_result(
-            [image_to_data_uri(p) for p in prepared], verdict, ranked, n_rows,
-            compare_ms, best_flat=best_vi if len(view_datas) > 1 else None)
-        result["tta"] = {"views": len(view_datas)} if len(view_datas) > 1 else None
+        result = self._build_result([image_to_data_uri(prepared)], verdict, ranked, n_rows, compare_ms)
         yield from stage("решение")
         result["stages"] = stages
         yield {"type": "result", "result": result}
@@ -220,44 +176,40 @@ class SearchService:
     def search_multi_bytes(self, datas):
         """Несколько фото одного объекта (живые отзывы часто многоракурсные)
         → объединение улик: скор товара = max по всем парам
-        «фото запроса (и его TTA-вью, D32) × фото карточки». Вердикт решается
-        один раз на объединённых скорах. Возвращает обычный результат +
-        prepared_query_all (все вью всех фото)."""
+        «фото запроса × фото карточки». Вердикт решается один раз на объединённых
+        скорах. Возвращает обычный результат + prepared_query_all."""
         if not self.ready():
             raise RuntimeError("индекс не загружен")
         if not datas:
             raise ValueError("пустой список фото")
         t0 = time.time()
         stages = []
-        ppcfg = self.cfg.get("preprocess", {})
-        vec_lists = []
+        merged = {}  # product_id → ranked-запись с лучшим скором
         prepared_uris = []
         n_rows = 0
-        n_views = 1
 
         for qi, data in enumerate(datas):
-            view_datas = [data] + (preprocess.query_views(data, ppcfg) or [])
-            n_views = max(n_views, len(view_datas))
-            prepared = [preprocess.preprocess(d, ppcfg) for d in view_datas]
-            vec_lists.append(list(self.embedder.embed_batch(prepared)))
-            prepared_uris += [image_to_data_uri(p) for p in prepared]
-            label = "фото %d" % (qi + 1)
-            if len(view_datas) > 1:
-                label += " (%d вью)" % len(view_datas)
-            stages.append({"stage": label, "ms": round((time.time() - t0) * 1000, 1)})
+            prepared = preprocess.preprocess(data, self.cfg.get("preprocess", {}))
+            vec = self.embedder.embed_batch([prepared])[0]
+            prepared_uris.append(image_to_data_uri(prepared))
+            ranked, n_rows = self._rank(
+                vec, max(3, int(self.cfg.get("decision", {}).get("top_k", 3))))
+            for r in ranked:
+                cur = merged.get(r["product_id"])
+                if cur is None or r["score"] > cur["score"]:
+                    merged[r["product_id"]] = {**r, "query_i": qi}
+            stages.append({"stage": "фото %d" % (qi + 1),
+                           "ms": round((time.time() - t0) * 1000, 1)})
 
-        ranked_merged, n_rows, (best_qi, best_vi) = self._rank_multi(
-            vec_lists, max(3, int(self.cfg.get("decision", {}).get("top_k", 3))))
+        ranked_merged = sorted(merged.values(), key=lambda r: -r["score"])
+        ranked_merged = ranked_merged[:max(3, int(self.cfg.get("decision", {}).get("top_k", 3)))]
         compare_ms = (time.time() - t0) * 1000
         stages.append({"stage": "решение", "ms": round(compare_ms, 1)})
 
         verdict = self._decide(ranked_merged)
-        best_flat = best_qi * n_views + best_vi if n_views > 1 else None
-        result = self._build_result(prepared_uris, verdict, ranked_merged, n_rows,
-                                    compare_ms, best_flat=best_flat)
+        result = self._build_result(prepared_uris, verdict, ranked_merged, n_rows, compare_ms)
         result["stages"] = stages
         result["multi"] = {"num_queries": len(datas), "num_photos": n_rows}
-        result["tta"] = {"views": n_views} if n_views > 1 else None
         result["compared"] = {
             "rows": int(n_rows),
             "products": self.meta["num_products"],
@@ -285,8 +237,7 @@ class SearchService:
                 }
         return verdict
 
-    def _build_result(self, prepared_uris, verdict, ranked, n_rows, compare_ms,
-                      best_flat=None):
+    def _build_result(self, prepared_uris, verdict, ranked, n_rows, compare_ms):
         items = []
         for it in verdict["items"]:
             product = self._product(it["product_id"])
@@ -303,8 +254,6 @@ class SearchService:
                 "photos": product.get("photos", []),
             })
         best_q = ranked[0].get("query_i", 0) if ranked else 0
-        if best_flat is None:
-            best_flat = best_q
         return {
             "verdict": verdict["verdict"],
             "verdict_text": {
@@ -321,7 +270,7 @@ class SearchService:
                 "ms": round(compare_ms, 1),
             },
             "aggregation": "prototype" if self.prototype_mode else "max",
-            "prepared_query": prepared_uris[best_flat] if prepared_uris else None,
+            "prepared_query": prepared_uris[best_q] if prepared_uris else None,
             "prepared_query_all": prepared_uris,
             "model": self.meta["model"],
             "index_stale": self.stale(),

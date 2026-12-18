@@ -8,11 +8,10 @@ import hashlib
 
 import numpy as np
 
-# имя в config.yaml → репозиторий/идентификатор модели
+# имя в config.yaml → репозиторий/идентификатор модели (финальный выбор — после eval, день 2)
 MODEL_REPOS = {
     "marqo-ecommerce-embeddings-B": "hf-hub:Marqo/marqo-ecommerce-embeddings-B",
     "dinov2-vits14": "vit_small_patch14_dinov2.lvd142m",
-    "dinov2-vitb14": "vit_base_patch14_dinov2.lvd142m",
     "clip-vit-b32": "ViT-B-32",
 }
 

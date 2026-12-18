@@ -27,15 +27,10 @@ def load_config(path=None):
 
 def pipeline_hash(cfg):
     """Хэш конвейера (предобработка + модель): изменение параметров = другой хэш,
-    индекс помечается устаревшим, кэш эмбеддингов не переиспользуется (D8/D13).
-
-    preprocess.tta исключён: TTA размножает вью только на стороне ЗАПРОСА и
-    не влияет на сохранённые эмбеддинги — переключение флага не должно
-    помечать индекс устаревшим."""
-    preprocess_cfg = {k: v for k, v in cfg.get("preprocess", {}).items() if k != "tta"}
+    индекс помечается устаревшим, кэш эмбеддингов не переиспользуется (D8/D13)."""
     payload = json.dumps(
         {
-            "preprocess": preprocess_cfg,
+            "preprocess": cfg.get("preprocess", {}),
             "model": cfg.get("model", {}).get("name"),
         },
         sort_keys=True,

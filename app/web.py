@@ -160,12 +160,12 @@ def create_app(cfg=None, service=None, config_path=None, base_cmd=None):
             except (TypeError, ValueError):
                 raise HTTPException(400, "top_k должно быть целым числом")
         preprocess = body.get("preprocess") or {}
-        for key in ("input_size", "rembg", "rembg_model", "tta"):
+        for key in ("input_size", "rembg", "rembg_model"):
             if key in preprocess:
                 val = preprocess[key]
                 if key == "input_size":
                     val = max(64, min(512, int(val)))
-                elif key in ("rembg", "tta"):
+                elif key == "rembg":
                     val = bool(val)
                 svc.cfg.setdefault("preprocess", {})[key] = val
                 changed.append("preprocess.%s" % key)
