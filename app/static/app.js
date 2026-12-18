@@ -8,10 +8,16 @@ const escapeHtml = (s) => String(s || '').replace(/[&<>"']/g, (c) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
 }[c]));
 
+// иконки вердиктов — тонкие SVG в цвет статуса (контурные, в стиле интерфейса)
+const VERDICT_ICONS = {
+  exact: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.5l2.5 2.5 5-5.5"/></svg>',
+  ambiguous: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 1 1 3.6 2.3c-.8.4-1.2 1-1.2 1.9M12 16.7v.01"/></svg>',
+  not_found: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/></svg>',
+};
 const VERDICTS = {
-  exact: '✅ Точное совпадение',
-  ambiguous: '❓ Точный товар не определён',
-  not_found: '🚫 Товар не найден в тестовой базе',
+  exact: 'Точное совпадение',
+  ambiguous: 'Точный товар не определён',
+  not_found: 'Товар не найден в тестовой базе',
 };
 
 /* ================= вкладки ================= */
@@ -97,7 +103,8 @@ function renderVerdict(res) {
       (res.llm.reason ? '<div class="llm-reason">«' + escapeHtml(res.llm.reason) + '»</div>' : '') +
       '</div>';
   }
-  el.innerHTML = '<div class="verdict-main">' + VERDICTS[res.verdict] +
+  el.innerHTML = '<div class="verdict-main"><span class="verdict-icon">' + VERDICT_ICONS[res.verdict] +
+    '</span>' + VERDICTS[res.verdict] +
     '<span class="conf-pill">' + conf + '</span></div>' + llmRow;
 }
 

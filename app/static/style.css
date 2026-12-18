@@ -64,10 +64,12 @@ main { max-width: 960px; margin: 24px auto; padding: 0 20px; display: grid; gap:
 .stages { font-size: 13px; color: var(--muted); background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 10px 16px; }
 .verdict { font-size: 17px; font-weight: 700; padding: 14px 16px; border-radius: 12px; }
 .verdict-main { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.verdict-icon { display: inline-flex; width: 20px; height: 20px; flex-shrink: 0; }
+.verdict-icon svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .conf-pill { font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px; background: rgba(255, 255, 255, .65); }
 .verdict-llm {
   margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(0, 0, 0, .1);
-  font-size: 13px; font-weight: 400; line-height: 1.45;
+  font-size: 13px; font-weight: 400; line-height: 1.45; color: var(--text);
 }
 .verdict-llm b { font-weight: 600; }
 .llm-tag {
