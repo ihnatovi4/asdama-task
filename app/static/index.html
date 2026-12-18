@@ -76,7 +76,7 @@
           </ol>
           <h4>Вариант 2 — консоль разработчика (без установки)</h4>
           <ol class="howto">
-            <li>Соберите сниппет: <code>node scripts/build_snippet.js</code> (см. extension/README.md).</li>
+            <li>Соберите сниппет по инструкции в <code>extension/README.md</code> репозитория.</li>
             <li>Вставьте сниппет в консоль DevTools на странице каталога, доскролльте до конца.</li>
             <li>Скопируйте дамп из консоли в файл <code>data/raw/</code>.</li>
           </ol>
@@ -95,8 +95,8 @@
           <button id="buildBaseBtn" class="primary">Собрать базу (data/raw/ → каталог и фото)</button>
           <button id="clearBaseBtn" class="danger">Очистить базу данных</button>
         </div>
-        <div class="meta">python -m app build-db: дампы → catalog.json + фото с CDN, затем автопереиндексация.
-          «Очистить» удаляет catalog.json, фото, индекс и кэш эмбеддингов; дампы в data/raw/ остаются.</div>
+        <div class="meta">Дампы расширения → catalog.json и фото карточек с CDN, затем автопереиндексация.
+          «Очистить» удаляет каталог, фото, индекс и кэш эмбеддингов; дампы остаются.</div>
         <div id="baseProgress" class="index-progress" hidden>
           <div class="spinner small"></div>
           <span id="baseProgressText">…</span>
@@ -119,7 +119,7 @@
         </div>
         <div id="indexError" class="err-msg" hidden></div>
         <div id="garbageSection" hidden>
-          <h3>Отчёт фильтра мусора (D16)</h3>
+          <h3>Отчёт фильтра мусора</h3>
           <div id="garbageReport" class="garbage-report"></div>
         </div>
       </div>
@@ -168,7 +168,7 @@
       </div>
 
       <div class="card">
-        <h2>LLM-арбитр <span class="meta">(визуальная проверка спорных результатов внешней моделью, D37)</span></h2>
+        <h2>LLM-арбитр <span class="meta">(визуальная проверка спорных результатов внешней моделью)</span></h2>
         <div class="llm-grid">
           <label class="check"><input type="checkbox" id="cfg_llm_enabled"> проверять спорные результаты («несколько вариантов») через LLM</label>
           <div class="field">
