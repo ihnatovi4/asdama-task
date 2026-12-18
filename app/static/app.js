@@ -90,23 +90,25 @@ function renderVerdict(res) {
   const el = $('verdict');
   el.hidden = false;
   el.className = 'verdict ' + res.verdict;
-  // сходство видно в карточке товара — в заголовке не дублируем; остаётся только
-  // объяснение «не найден»: почему вердикт отрицательный (лучшее сходство ниже порога)
-  const conf = res.verdict === 'not_found'
-    ? '<span class="conf-pill">лучшее сходство ' + fmtPct(res.best_score) + ' — ниже порога</span>'
-    : '';
+  // пилюля в заголовке — уверенность проверки LLM; сходство не дублируем (оно в
+  // карточке товара); без LLM остаётся только пояснение «не найден» (ниже порога)
+  let pill = '';
+  if (res.llm) {
+    pill = '<span class="conf-pill">уверенность ' + res.llm.confidence + '%</span>';
+  } else if (res.verdict === 'not_found' && res.best_score != null) {
+    pill = '<span class="conf-pill">лучшее сходство ' + fmtPct(res.best_score) + ' — ниже порога</span>';
+  }
   let llmRow = '';
   if (res.llm) {
     const what = res.llm.applied === 'candidate' ? 'подтверждено' :
       (res.llm.applied === 'none' ? 'совпадений не найдено' : 'не уверена — оставлен результат порогов');
     llmRow = '<div class="verdict-llm">' +
-      '<span class="llm-tag">проверка LLM</span><b>' + escapeHtml(res.llm.model) + '</b>' +
-      ' — ' + what + ', уверенность ' + res.llm.confidence + '%' +
+      '<span class="llm-tag">проверка LLM</span><b>' + escapeHtml(res.llm.model) + '</b> — ' + what +
       (res.llm.reason ? '<div class="llm-reason">«' + escapeHtml(res.llm.reason) + '»</div>' : '') +
       '</div>';
   }
   el.innerHTML = '<div class="verdict-main"><span class="verdict-icon">' + VERDICT_ICONS[res.verdict] +
-    '</span>' + VERDICTS[res.verdict] + conf + '</div>' + llmRow;
+    '</span>' + VERDICTS[res.verdict] + pill + '</div>' + llmRow;
 }
 
 function resultCard(it) {
