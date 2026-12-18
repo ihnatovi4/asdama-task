@@ -212,3 +212,48 @@ def test_search_multi_endpoint(tmp_path):
     assert res["verdict"] == "exact" and res["items"][0]["product_id"] == 111
     assert res["items"][0]["prepared_card_uri"].startswith("data:image/")
     assert res["multi"]["num_queries"] == 2
+
+
+def test_base_clear_wipes_data_and_resets_service(tmp_path):
+    """«Очистить базу данных» (D36): catalog.json + photos/ + index/ + cache/
+    удаляются, дампы data/raw/ остаются, сервис сбрасывается → indexed=false."""
+    import os
+    data_dir, cfg_path, photos = setup_catalog(tmp_path)
+    cfg = load_config(cfg_path)
+    svc = SearchService(cfg, stub=True, data_dir=data_dir)
+    svc.build_index()
+    os.makedirs(os.path.join(data_dir, "raw"), exist_ok=True)
+    with open(os.path.join(data_dir, "raw", "dump.json"), "w", encoding="utf-8") as f:
+        f.write("{}")
+    client = TestClient(create_app(cfg, svc))
+
+    r = client.post("/api/base/clear")
+    assert r.status_code == 200 and r.json()["ok"]
+    assert "catalog.json" in r.json()["removed"]
+    assert not os.path.exists(os.path.join(data_dir, "catalog.json"))
+    assert not os.path.exists(os.path.join(data_dir, "photos"))
+    assert not os.path.exists(os.path.join(data_dir, "index"))
+    assert os.path.exists(os.path.join(data_dir, "raw", "dump.json"))  # дампы живы
+    assert not svc.ready()
+    assert client.get("/api/stats").json()["indexed"] is False
+
+
+def test_base_clear_rejected_while_base_running(tmp_path):
+    """Очистка запрещена, пока идёт сборка базы (409)."""
+    import sys
+    import time
+    data_dir, cfg_path, photos = setup_catalog(tmp_path)
+    cfg = load_config(cfg_path)
+    svc = SearchService(cfg, stub=True, data_dir=data_dir)
+    svc.build_index()
+    stub = tmp_path / "slow_stub.py"
+    stub.write_text("import time; time.sleep(1.5); print('Готово: 2 товаров')", encoding="utf-8")
+    client = TestClient(create_app(cfg, svc, base_cmd=[sys.executable, str(stub)]))
+
+    assert client.post("/api/base/start").json()["ok"]
+    r = client.post("/api/base/clear")
+    assert r.status_code == 409
+    for _ in range(100):
+        if not client.get("/api/base/status").json()["running"]:
+            break
+        time.sleep(0.05)

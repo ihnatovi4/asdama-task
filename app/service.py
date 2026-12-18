@@ -99,6 +99,16 @@ class SearchService:
         ranked, n_rows = index_mod.search_index(vec, self.matrix, self.meta, top_k=top_k)
         return ranked, n_rows
 
+    def reset(self):
+        """Сброс загруженной базы/индекса из памяти (после «очистить базу данных»):
+        следующий поиск/статус честно скажет, что индекс не построен."""
+        self.matrix = None
+        self.meta = None
+        self.catalog = None
+        self.suspicious_keys = set()
+        self.prototype_matrix = None
+        self.prototype_pids = None
+
     def ready(self):
         return self.matrix is not None
 

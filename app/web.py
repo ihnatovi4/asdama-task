@@ -140,6 +140,30 @@ def create_app(cfg=None, service=None, config_path=None, base_cmd=None):
             "stale": svc.stale() if svc.meta else False,
         }
 
+    @app.post("/api/base/clear")
+    def clear_base():
+        """«Очистить базу данных»: catalog.json + фото + индекс + кэш эмбеддингов.
+        Дампы расширения в data/raw/ не трогаем — базу можно собрать заново.
+        Во время сборки/индексации запрещено."""
+        if base_state["running"] or index_state["running"]:
+            raise HTTPException(409, "идёт сборка базы или индексация — дождитесь завершения")
+        import shutil
+        removed = []
+        for name in ("photos", "index", "cache"):
+            p = os.path.join(data_dir, name)
+            if os.path.isdir(p):
+                shutil.rmtree(p)
+                removed.append(name)
+        catalog_file = os.path.join(data_dir, "catalog.json")
+        if os.path.exists(catalog_file):
+            os.remove(catalog_file)
+            removed.append("catalog.json")
+        svc.reset()
+        with base_lock:
+            base_state.update({"running": False, "log": [], "startedAt": None,
+                               "finishedAt": None, "error": None, "index_started": False})
+        return {"ok": True, "removed": removed}
+
     @app.post("/api/config")
     def set_config(body: dict):
         """Применяет настройки на лету: пороги — сразу, без переиндексации;

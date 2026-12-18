@@ -81,15 +81,20 @@ footer { text-align: center; color: var(--muted); font-size: 12px; padding: 20px
 .err-msg { background: #fef2f2; color: var(--err); border: 1px solid #fecaca; border-radius: 12px; padding: 12px 16px; }
 .warn-msg { background: #fff7ed; color: var(--warn); border: 1px solid #fcd34d; border-radius: 12px; padding: 10px 16px; font-size: 13px; }
 
-/* вкладки и панель администрирования */
-.tabs { max-width: 960px; margin: 16px auto 0; padding: 0 20px; display: flex; gap: 8px; }
+/* вкладки: полоса на всю ширину, привязана к шапке; пункты — в пределах контентной области */
+.tabs {
+  background: var(--card);
+  border-bottom: 1px solid var(--border);
+  margin-top: -1px; /* слиться с границей шапки */
+}
+.tabs-inner { max-width: 960px; margin: 0 auto; padding: 8px 20px; display: flex; gap: 8px; }
 .tab {
-  padding: 8px 18px; border: 1px solid var(--border); border-bottom: none;
-  border-radius: 10px 10px 0 0; background: var(--card); color: var(--muted);
+  padding: 8px 18px; border: 1px solid transparent; border-radius: 8px;
+  background: none; color: var(--muted);
   font: 600 14px -apple-system, sans-serif; cursor: pointer;
 }
+.tab:hover { color: var(--accent); }
 .tab.active { color: var(--accent); border-color: #c4b5fd; background: var(--accent-soft); }
-main { margin-top: 0; }
 .tab-page { display: grid; gap: 16px; }
 .card h2 { font-size: 16px; margin: 4px 0 10px; }
 .card h3 { font-size: 14px; margin: 18px 0 8px; color: var(--muted); }
@@ -101,6 +106,8 @@ main { margin-top: 0; }
 .row { display: flex; align-items: center; gap: 10px; margin: 8px 0; }
 .row button { padding: 8px 16px; border: 1px solid var(--accent); border-radius: 6px; background: #fff; color: var(--accent); font-weight: 600; cursor: pointer; }
 .row button.primary { background: var(--accent); color: #fff; }
+.row button.danger { border-color: var(--err); color: var(--err); }
+.row button.danger:hover { background: #fef2f2; }
 .row button:disabled { opacity: .5; cursor: default; }
 .index-stats { font-size: 13px; color: var(--muted); margin-bottom: 10px; line-height: 1.5; }
 .index-stats b { color: var(--text); }
@@ -109,6 +116,15 @@ main { margin-top: 0; }
 .stale-mark { color: var(--warn); font-weight: 600; }
 .meta { color: var(--muted); font-size: 12px; }
 .garbage-report .meta { margin: 4px 0; }
+.spoiler { margin-top: 8px; }
+.spoiler summary {
+  cursor: pointer; font-weight: 600; font-size: 14px; color: var(--accent);
+  padding: 6px 10px; background: var(--accent-soft); border-radius: 8px; user-select: none;
+}
+.spoiler[open] summary { border-radius: 8px 8px 0 0; }
+.spoiler > *:not(summary) { padding: 0 10px; }
+.spoiler .howto { margin: 6px 0 10px; padding-left: 22px; }
+.spoiler .howto code, .spoiler .ingest-row code { word-break: break-all; }
 .thumbs { display: flex; flex-wrap: wrap; gap: 10px; }
 .thumb { width: 110px; margin: 0; }
 .thumb img { width: 110px; height: 140px; object-fit: cover; border-radius: 6px; border: 1px solid var(--border); display: block; }

@@ -16,10 +16,12 @@
   </header>
 
   <nav class="tabs">
-    <button class="tab active" data-tab="search">Поиск</button>
-    <button class="tab" data-tab="db">База данных</button>
-    <button class="tab" data-tab="products">Товары</button>
-    <button class="tab" data-tab="settings">Настройки</button>
+    <div class="tabs-inner">
+      <button class="tab active" data-tab="search">Поиск</button>
+      <button class="tab" data-tab="products">Товары</button>
+      <button class="tab" data-tab="db">База данных</button>
+      <button class="tab" data-tab="settings">Настройки</button>
+    </div>
   </nav>
 
   <main>
@@ -59,7 +61,51 @@
     <!-- ================= вкладка «База данных» ================= -->
     <section id="tab-db" class="tab-page" hidden>
       <div class="card">
-        <h2>База данных</h2>
+        <h2>Подготовка данных для импорта</h2>
+        <p class="meta">Данные на страницу каталога ASDAMA собирает пассивное расширение
+          (или сниппет в консоли разработчика — без установки). Собранное отправляется на сервер,
+          ниже кнопкой «Собрать базу» дампы превращаются в каталог с фото.</p>
+        <details class="spoiler">
+          <summary>Как собрать данные: расширение или консоль разработчика</summary>
+          <h4>Вариант 1 — расширение (рекомендуется)</h4>
+          <ol class="howto">
+            <li>Установите расширение — инструкция в <code>extension/README.md</code> репозитория.</li>
+            <li>Откройте страницу каталога ASDAMA на Wildberries и доскролльте до конца (автоподгрузка).</li>
+            <li>Счётчик на иконке показывает, сколько товаров перехвачено.</li>
+            <li>Вставьте адрес приёма в popup расширения и нажмите «Отправить на сервер» — дамп ляжет в <code>data/raw/</code>.</li>
+          </ol>
+          <h4>Вариант 2 — консоль разработчика (без установки)</h4>
+          <ol class="howto">
+            <li>Соберите сниппет: <code>node scripts/build_snippet.js</code> (см. extension/README.md).</li>
+            <li>Вставьте сниппет в консоль DevTools на странице каталога, доскролльте до конца.</li>
+            <li>Скопируйте дамп из консоли в файл <code>data/raw/</code>.</li>
+          </ol>
+          <div class="ingest-row">
+            <span>Адрес приёма для расширения:</span>
+            <code id="ingestAddr">…</code>
+            <button id="copyIngest" class="mini">Копировать</button>
+          </div>
+          <div id="ingestSaved" class="meta"></div>
+        </details>
+      </div>
+
+      <div class="card">
+        <h2>Сбор базы из дампов</h2>
+        <div class="row">
+          <button id="buildBaseBtn" class="primary">Собрать базу (data/raw/ → каталог и фото)</button>
+          <button id="clearBaseBtn" class="danger">Очистить базу данных</button>
+        </div>
+        <div class="meta">python -m app build-db: дампы → catalog.json + фото с CDN, затем автопереиндексация.
+          «Очистить» удаляет catalog.json, фото, индекс и кэш эмбеддингов; дампы в data/raw/ остаются.</div>
+        <div id="baseProgress" class="index-progress" hidden>
+          <div class="spinner small"></div>
+          <span id="baseProgressText">…</span>
+        </div>
+        <pre id="baseLog" class="log-box" hidden></pre>
+      </div>
+
+      <div class="card">
+        <h2>Индексация</h2>
         <div id="indexStats" class="index-stats">—</div>
         <div id="staleWarn" class="warn-msg" hidden>
           Параметры модели/предобработки изменились после сборки индекса — нужна переиндексация.
@@ -72,30 +118,10 @@
           </span>
         </div>
         <div id="indexError" class="err-msg" hidden></div>
-        <h3>Сбор базы из дампов расширения</h3>
-        <div class="row">
-          <button id="buildBaseBtn">Из data/raw/ → база и индекс</button>
-          <span class="meta">python -m app build-db: дампы → catalog.json + фото, затем автопереиндексация</span>
-        </div>
-        <div id="baseProgress" class="index-progress" hidden>
-          <div class="spinner small"></div>
-          <span id="baseProgressText">…</span>
-        </div>
-        <pre id="baseLog" class="log-box" hidden></pre>
         <div id="garbageSection" hidden>
           <h3>Отчёт фильтра мусора (D16)</h3>
           <div id="garbageReport" class="garbage-report"></div>
         </div>
-      </div>
-
-      <div class="card">
-        <h3 style="margin-top:0">Сбор данных: расширение → сервер</h3>
-        <div class="ingest-row">
-          <span>Вставьте в popup расширения («адрес приёма») и нажмите «Отправить на сервер»:</span>
-          <code id="ingestAddr">…</code>
-          <button id="copyIngest" class="mini">Копировать</button>
-        </div>
-        <div id="ingestSaved" class="meta"></div>
       </div>
     </section>
 

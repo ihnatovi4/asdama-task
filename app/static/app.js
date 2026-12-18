@@ -28,19 +28,36 @@ document.querySelectorAll('.tab').forEach((btn) => {
 
 /* ================= шапка и статистика ================= */
 
+// даты на сайте: «18 дек 08:18» в минском времени; год — только если не текущий
+const SITE_TZ = 'Europe/Minsk';
+
+function fmtDate(iso) {
+  if (!iso) return '—';
+  // сервер даёт офсет в форме %z («+0300») — для Date нужен «+03:00»
+  const norm = String(iso).replace(/([+-]\d{2})(\d{2})$/, '$1:$2');
+  const d = new Date(norm);
+  if (isNaN(d.getTime())) return String(iso);
+  const fmt = (opts) => new Intl.DateTimeFormat('ru', { timeZone: SITE_TZ, ...opts }).format(d);
+  const year = fmt({ year: 'numeric' });
+  const nowYear = new Intl.DateTimeFormat('ru', { timeZone: SITE_TZ, year: 'numeric' }).format(new Date());
+  const mon = fmt({ month: 'short' }).replace('.', '');
+  const hm = fmt({ hour: '2-digit', minute: '2-digit' });
+  return fmt({ day: 'numeric' }) + ' ' + mon + ' ' + hm + (year !== nowYear ? ' ' + year : '');
+}
+
 async function loadStats() {
   try {
     const s = await (await fetch('/api/stats')).json();
     const el = $('stats');
     if (!s.indexed) {
-      el.innerHTML = 'индекс не построен — вкладка «Индексация»';
+      el.innerHTML = 'индекс не построен — вкладка «База данных»';
       return;
     }
     const model = String(s.model || '').replace('hf-hub:Marqo/', 'Marqo/');
     el.innerHTML = 'в индексе: <b>' + s.num_products + '</b> товаров · <b>' + s.num_photos +
       '</b> фото · модель <b>' + escapeHtml(model) + '</b>' +
       (s.stale ? ' · <span class="stale-mark">индекс устарел</span>' : '') +
-      '<br>сборка индекса: ' + escapeHtml(s.builtAt || '—');
+      '<br>сборка индекса: ' + escapeHtml(fmtDate(s.builtAt));
   } catch (e) {
     $('stats').textContent = 'статистика недоступна';
   }
@@ -281,13 +298,15 @@ async function refreshIndexTab() {
   if (s.indexed) {
     const model = String(s.model || '').replace('hf-hub:Marqo/', 'Marqo/');
     el.innerHTML = 'в индексе: <b>' + s.num_products + '</b> товаров · <b>' + s.num_photos + '</b> фото · dim ' +
-      s.dim + ' · модель <b>' + escapeHtml(model) + '</b><br>сборка: ' + escapeHtml(s.builtAt || '—') +
+      s.dim + ' · модель <b>' + escapeHtml(model) + '</b><br>сборка: ' + escapeHtml(fmtDate(s.builtAt)) +
       ' · каталог: ' + s.catalog_products + ' товаров';
   } else {
     el.innerHTML = 'индекс не построен';
   }
   $('staleWarn').hidden = !st.stale;
-  $('reindexBtn').disabled = !!st.running || !!b.running;
+  const busy = !!st.running || !!b.running;
+  $('reindexBtn').disabled = busy;
+  $('clearBaseBtn').disabled = busy;
   $('indexProgress').hidden = !st.running;
   if (st.running) {
     $('indexProgressText').textContent = st.done + '/' + st.total + (st.eta_sec != null ? ' · ETA ' + st.eta_sec + ' c — ' + st.label : '');
@@ -295,7 +314,6 @@ async function refreshIndexTab() {
   if (st.error) { $('indexError').textContent = 'Ошибка: ' + st.error; $('indexError').hidden = false; }
   else $('indexError').hidden = true;
 
-  const busy = !!st.running || !!b.running;
   if (busy) {
     if (!adminPoll) adminPoll = setInterval(refreshIndexTab, 700);
   } else if (adminPoll) {
@@ -329,14 +347,19 @@ function renderGarbageReport(report) {
   const suspicious = report.suspicious || [];
   let html = '<div class="meta">исключено шаблонов/дублей: <b>' + excluded.length +
     '</b> · подозрительных (остались в индексе с пометкой): <b>' + suspicious.length + '</b></div>';
+  // фото скрыты под спойлер: их слишком много, счётчики и так видны (D36)
+  const spoiler = (title, list, labelFn) =>
+    '<details class="spoiler"><summary>' + title + ' — показать фото (' + list.length + ')</summary>' +
+    '<div class="thumbs">' + list.slice(0, 60).map((x) => thumb(x, labelFn(x))).join('') + '</div>' +
+    (list.length > 60 ? '<div class="meta">…и ещё ' + (list.length - 60) + '</div>' : '') +
+    '</details>';
   if (excluded.length) {
-    html += '<h4>Исключённые из индекса</h4><div class="thumbs">' +
-      excluded.slice(0, 60).map((x) => thumb(x, x.reason)).join('') + '</div>';
-    if (excluded.length > 60) html += '<div class="meta">…и ещё ' + (excluded.length - 60) + '</div>';
+    html += '<h4>Исключённые из индекса</h4>' +
+      spoiler('Шаблоны и дубли', excluded, (x) => x.reason);
   }
   if (suspicious.length) {
-    html += '<h4>Подозрительные (пометка, не исключены)</h4><div class="thumbs">' +
-      suspicious.slice(0, 60).map((x) => thumb(x, 'sim ' + x.max_sim.toFixed(2))).join('') + '</div>';
+    html += '<h4>Подозрительные (пометка, не исключены)</h4>' +
+      spoiler('Похожие на чужие товары', suspicious, (x) => 'sim ' + x.max_sim.toFixed(2));
   }
   el.innerHTML = html;
 }
@@ -413,6 +436,22 @@ $('reindexBtn').addEventListener('click', async () => {
   const r = await (await fetch('/api/index/start', { method: 'POST' })).json();
   if (!r.ok) { $('indexError').textContent = r.error || 'не удалось запустить'; $('indexError').hidden = false; return; }
   $('garbageReport').textContent = 'индексация выполняется…';
+  refreshIndexTab();
+});
+
+$('clearBaseBtn').addEventListener('click', async () => {
+  if (!confirm('Удалить базу целиком: catalog.json, фото, индекс и кэш эмбеддингов? Дампы в data/raw/ останутся.')) return;
+  let r;
+  try {
+    r = await (await fetch('/api/base/clear', { method: 'POST' })).json();
+  } catch (e) {
+    r = { ok: false, detail: 'сервер недоступен' };
+  }
+  if (!r.ok) { $('indexError').textContent = 'Ошибка: ' + (r.detail || 'не удалось очистить'); $('indexError').hidden = false; return; }
+  $('indexError').hidden = true;
+  $('garbageSection').hidden = true;
+  garbageKey = null;
+  loadStats();
   refreshIndexTab();
 });
 
