@@ -149,11 +149,16 @@
       <div class="card">
         <h2>Настройки сравнения</h2>
         <div class="settings-grid">
-          <label>T_exact (порог точного совпадения) <input type="number" id="cfg_t_exact" step="0.01" min="0" max="1"></label>
-          <label>T_match (порог «нескольких вариантов») <input type="number" id="cfg_t_match" step="0.01" min="0" max="1"></label>
-          <label>margin (отрыв от второго места) <input type="number" id="cfg_margin" step="0.01" min="0" max="1"></label>
-          <label>top_k (макс. карточек в «нескольких вариантах») <input type="number" id="cfg_top_k" step="1" min="1" max="3"></label>
-          <label>variant_gap (отрыв, при котором остаётся только лидер; 0 — все) <input type="number" id="cfg_variant_gap" step="0.01" min="0" max="1"></label>
+          <label>Порог точного совпадения <input type="number" id="cfg_t_exact" step="0.01" min="0" max="1">
+            <span class="hint">сходство ≥ порога и достаточный отрыв → «точное совпадение»</span></label>
+          <label>Порог «нескольких вариантов» <input type="number" id="cfg_t_match" step="0.01" min="0" max="1">
+            <span class="hint">сходство ≥ порога, но ниже порога точности → до 3 карточек-кандидатов</span></label>
+          <label>Минимальный отрыв для точного совпадения <input type="number" id="cfg_margin" step="0.01" min="0" max="1">
+            <span class="hint">насколько лидер должен опережать второй результат, чтобы исход был «точное совпадение»</span></label>
+          <label>Макс. карточек в «нескольких вариантах» <input type="number" id="cfg_top_k" step="1" min="1" max="3">
+            <span class="hint">сколько карточек-кандидатов показывать</span></label>
+          <label>Отрыв лидера для одного варианта <input type="number" id="cfg_variant_gap" step="0.01" min="0" max="1">
+            <span class="hint">если лидер опережает остальных на столько — показать только его; 0 — показывать все</span></label>
         </div>
         <div class="row">
           <button id="applyCfg">Применить (без переиндексации)</button>
@@ -168,28 +173,28 @@
           <label class="check"><input type="checkbox" id="cfg_llm_enabled"> проверять спорные результаты («несколько вариантов») через LLM</label>
           <div class="field">
             <label for="cfg_llm_model">Модель</label>
-            <input type="text" id="cfg_llm_model" class="wide" placeholder="nvidia/nemotron-3.5-super-vl:free">
-            <div class="hint">любая vision-модель OpenAI-совместимого провайдера (OpenRouter, ollama); у бесплатных моделей OpenRouter суффикс «:free»</div>
+            <input type="text" id="cfg_llm_model" placeholder="nvidia/nemotron-3.5-super-vl:free">
+            <span class="hint">любая vision-модель OpenAI-совместимого провайдера (OpenRouter, ollama); у бесплатных моделей OpenRouter суффикс «:free»</span>
           </div>
           <div class="field">
             <label for="cfg_llm_url">Адрес API</label>
-            <input type="text" id="cfg_llm_url" class="wide">
-            <div class="hint">эндпоинт /chat/completions провайдера; для OpenRouter менять не нужно</div>
+            <input type="text" id="cfg_llm_url">
+            <span class="hint">эндпоинт /chat/completions провайдера; для OpenRouter менять не нужно</span>
           </div>
           <div class="field">
             <label for="cfg_llm_key">Ключ API</label>
             <input type="password" id="cfg_llm_key" autocomplete="off">
-            <div class="hint">сохраняется в llm.key в корне репо (в git не попадает); оставьте пустым, если ключ уже задан переменной окружения или ранее</div>
+            <span class="hint">сохраняется в llm.key (в git не попадает); оставьте пустым, если ключ уже задан переменной окружения или ранее</span>
           </div>
           <div class="field">
             <label for="cfg_llm_minconf">Порог уверенности LLM, %</label>
             <input type="number" id="cfg_llm_minconf" step="1" min="0" max="100">
-            <div class="hint">выбор кандидата принимается, если LLM уверена хотя бы на столько; иначе остаётся результат порогов поиска</div>
+            <span class="hint">выбор кандидата принимается, если LLM уверена хотя бы на столько; иначе остаётся результат порогов поиска</span>
           </div>
           <div class="field">
             <label for="cfg_llm_timeout">Таймаут запроса, сек</label>
             <input type="number" id="cfg_llm_timeout" step="5" min="5" max="300">
-            <div class="hint">сколько ждать ответ модели; при сбое поиск продолжается без LLM</div>
+            <span class="hint">сколько ждать ответ модели; при сбое поиск продолжается без LLM</span>
           </div>
         </div>
         <div class="row">
@@ -202,8 +207,10 @@
       <div class="card">
         <h2>Предобработка <span class="meta">(изменение требует переиндексации)</span></h2>
         <div class="settings-grid">
-          <label>Размер входа модели <input type="number" id="cfg_input_size" step="32" min="64" max="512"></label>
-          <label class="check"><input type="checkbox" id="cfg_rembg"> удалять фон (rembg, медленнее)</label>
+          <label>Размер входа модели, px <input type="number" id="cfg_input_size" step="32" min="64" max="512">
+            <span class="hint">запрос и фото карточек приводятся к квадрату этого размера перед сравнением</span></label>
+          <label class="check"><input type="checkbox" id="cfg_rembg"> удалять фон (rembg)
+            <span class="hint">повышает точность на живых фото, но замедляет поиск и индексацию</span></label>
         </div>
         <div class="row">
           <button id="applyPrep">Применить предобработку</button>
