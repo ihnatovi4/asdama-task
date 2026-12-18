@@ -71,6 +71,8 @@ main { max-width: 960px; margin: 24px auto; padding: 0 20px; display: grid; gap:
   background: var(--bg); border: 1px solid var(--border); border-radius: 999px; padding: 3px 10px;
 }
 .stage-chip b { color: var(--text); font-weight: 600; }
+.stage-total { background: var(--accent-soft); border-color: #c4b5fd; }
+.stage-total b { color: var(--accent); }
 .stage-sep { color: #b9a7f5; }
 .verdict { font-size: 17px; font-weight: 700; padding: 14px 16px; border-radius: 12px; }
 .verdict-main { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }

@@ -72,22 +72,59 @@ async function loadStats() {
 let searchTimer = null;
 
 function stageChip(stage, ms) {
+  // сервер отдаёт накопленное время от старта запроса; длительность этапа
+  // считаем как разность с предыдущим (updateStageTimes)
   const chip = document.createElement('span');
   chip.className = 'stage-chip';
   chip.innerHTML = '<span class="stage-name"></span><b></b>';
   chip.querySelector('.stage-name').textContent = stage;
-  chip.querySelector('b').textContent = (ms / 1000).toFixed(2) + ' с';
+  chip.dataset.ms = ms;
   return chip;
 }
 
 function appendStage(el, chip) {
-  if (el.children.length) {
+  // «итого» всегда последним: новый чип и стрелку вставляем перед ним
+  const total = el.querySelector('.stage-total');
+  if (total) {
+    el.insertBefore(chip, total);
+    const sep = document.createElement('span');
+    sep.className = 'stage-sep';
+    sep.textContent = '→';
+    el.insertBefore(sep, total);
+  } else {
+    if (el.children.length) {
+      const sep = document.createElement('span');
+      sep.className = 'stage-sep';
+      sep.textContent = '→';
+      el.appendChild(sep);
+    }
+    el.appendChild(chip);
+  }
+  updateStageTimes(el);
+}
+
+function updateStageTimes(el) {
+  // длительность этапа = накопленное время этапа минус предыдущее; в конце — «итого»
+  const chips = el.querySelectorAll('.stage-chip:not(.stage-total)');
+  let prev = 0;
+  chips.forEach((chip) => {
+    const ms = parseFloat(chip.dataset.ms);
+    chip.querySelector('b').textContent = (Math.max(0, ms - prev) / 1000).toFixed(2) + ' с';
+    prev = ms;
+  });
+  if (!chips.length) return;
+  let total = el.querySelector('.stage-total');
+  if (!total) {
     const sep = document.createElement('span');
     sep.className = 'stage-sep';
     sep.textContent = '→';
     el.appendChild(sep);
+    total = document.createElement('span');
+    total.className = 'stage-chip stage-total';
+    total.innerHTML = '<span class="stage-name">итого</span><b></b>';
+    el.appendChild(total);
   }
-  el.appendChild(chip);
+  total.querySelector('b').textContent = (prev / 1000).toFixed(2) + ' с';
 }
 
 function renderStage(ev) {
@@ -98,6 +135,7 @@ function renderStage(ev) {
   const old = document.getElementById('stage-' + ev.stage);
   if (old) el.replaceChild(chip, old);
   else appendStage(el, chip);
+  updateStageTimes(el);
 }
 
 function renderVerdict(res) {
