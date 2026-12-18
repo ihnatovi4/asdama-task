@@ -35,3 +35,17 @@ index:
 
 model:
   name: marqo-ecommerce-embeddings-B
+
+# LLM-арбитр (D37, идея пользователя): внешний vision-LLM точно определяет товар
+# среди кандидатов эмбеддинг-поиска, когда пороги дают «несколько вариантов».
+# Замер на живом eval: strict 13% → 40%, top-3 без изменений (work/llm_experiment.py).
+# Ядро остаётся офлайн: без ключа (env или api_key_file) поиск работает как раньше.
+# Ключи — только через окружение/файл вне git, не в этом файле.
+llm:
+  enabled: true
+  api_url: "https://openrouter.ai/api/v1/chat/completions"
+  model: "nvidia/nemotron-3.5-super-vl:free"   # любые OpenAI-совместимые vision-модели
+  api_key_env: "ASDAMA_LLM_API_KEY"            # переменная окружения (приоритет)
+  api_key_file: "work/openrouter.key"          # файл вне git (запасной вариант)
+  min_confidence: 60   # ниже — откат к эмбеддинг-вердикту
+  timeout_s: 60

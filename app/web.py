@@ -183,6 +183,22 @@ def create_app(cfg=None, service=None, config_path=None, base_cmd=None):
                 changed.append("decision.top_k")
             except (TypeError, ValueError):
                 raise HTTPException(400, "top_k должно быть целым числом")
+        llm = body.get("llm") or {}
+        for key in ("enabled",):
+            if key in llm:
+                svc.cfg.setdefault("llm", {})[key] = bool(llm[key])
+                changed.append("llm.%s" % key)
+        for key in ("model", "api_url", "api_key_env", "api_key_file"):
+            if key in llm:
+                svc.cfg.setdefault("llm", {})[key] = str(llm[key])
+                changed.append("llm.%s" % key)
+        for key in ("min_confidence", "timeout_s"):
+            if key in llm:
+                try:
+                    svc.cfg.setdefault("llm", {})[key] = int(llm[key])
+                    changed.append("llm.%s" % key)
+                except (TypeError, ValueError):
+                    raise HTTPException(400, "%s должно быть целым числом" % key)
         preprocess = body.get("preprocess") or {}
         for key in ("input_size", "rembg", "rembg_model"):
             if key in preprocess:
@@ -203,7 +219,7 @@ def create_app(cfg=None, service=None, config_path=None, base_cmd=None):
         if os.path.exists(config_path):
             with open(config_path, "r", encoding="utf-8") as f:
                 current = yaml.safe_load(f) or {}
-        for section in ("decision", "preprocess", "model"):
+        for section in ("decision", "preprocess", "model", "llm"):
             if svc.cfg.get(section):
                 current[section] = svc.cfg[section]
         with open(config_path, "w", encoding="utf-8") as f:

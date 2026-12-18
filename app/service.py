@@ -165,7 +165,12 @@ class SearchService:
                          compared={"rows": int(n_rows), "products": self.meta["num_products"],
                                    "ms": round(compare_ms, 1)})
 
-        verdict = self._decide(ranked)
+        verdict = self._decide(ranked, query_bytes=[data])
+        if verdict.get("llm"):
+            yield from stage("проверка LLM",
+                             llm={"model": verdict["llm"]["model"],
+                                  "confidence": verdict["llm"]["confidence"],
+                                  "applied": verdict["llm"]["applied"]})
         result = self._build_result([image_to_data_uri(prepared)], verdict, ranked, n_rows, compare_ms)
         yield from stage("решение")
         result["stages"] = stages
@@ -217,7 +222,10 @@ class SearchService:
         compare_ms = (time.time() - t0) * 1000
         stages.append({"stage": "решение", "ms": round(compare_ms, 1)})
 
-        verdict = self._decide(ranked_merged)
+        verdict = self._decide(ranked_merged, query_bytes=datas)
+        if verdict.get("llm"):
+            stages.append({"stage": "проверка LLM",
+                           "ms": round((time.time() - t0) * 1000, 1)})
         result = self._build_result(prepared_uris, verdict, ranked_merged, n_rows, compare_ms)
         result["stages"] = stages
         result["multi"] = {"num_queries": len(datas), "num_photos": n_rows}
@@ -229,7 +237,7 @@ class SearchService:
         }
         return result
 
-    def _decide(self, ranked):
+    def _decide(self, ranked, query_bytes=None):
         verdict = decision.decide(ranked, self.cfg.get("decision", {}))
         # Защита от «подозрительных» фото (D16 п.5): инфографика/шаблонные близнецы
         # не дают «точного совпадения» ниже завышенного порога — исход понижается
@@ -245,8 +253,44 @@ class SearchService:
                     "items": ranked[:top_k],
                     "best_score": verdict["best_score"],
                     "confidence": verdict["best_score"],
+                    "guard_demoted": True,
                 }
+        # D37 (идея пользователя): LLM-арбитр для «несколько вариантов» — замер на
+        # живом eval strict 13% → 40%. Guard не переигрываем: пометку guard_demoted
+        # оставляем приоритетной (шаблонные фото не должны давать exact даже с LLM).
+        if verdict["verdict"] == "ambiguous" and query_bytes and not verdict.get("guard_demoted"):
+            verdict = self._llm_overlay(verdict, ranked, query_bytes)
         return verdict
+
+    def _llm_overlay(self, verdict, ranked, query_bytes):
+        """Внешний LLM выбирает из кандидатов (или «none») — исход пересчитывается.
+        Любой сбой (нет ключа, таймаут, битый ответ, низкая уверенность) →
+        эмбеддинг-вердикт без изменений."""
+        from .llm import get_arbiter
+        arb = get_arbiter(self.cfg, stub=self.stub)
+        if not arb.available():
+            return verdict
+        cand = ranked[:max(1, int(self.cfg.get("decision", {}).get("top_k", 3)))]
+        payload = [{"product_id": r["product_id"], "path": os.path.join(self.data_dir, r["file"])}
+                   for r in cand if r.get("file")]
+        if not payload:
+            return verdict
+        res = arb.arbitrate(query_bytes, payload)
+        if not res:
+            return verdict
+        out = dict(verdict)
+        out["llm"] = {"model": arb.name, "confidence": res["confidence"],
+                      "reason": res["reason"], "applied": res["applied"]}
+        if res["applied"] == "candidate":
+            item = dict(cand[res["answer"] - 1])
+            out["verdict"] = "exact"
+            out["items"] = [item]
+            out["best_score"] = item["score"]
+            out["confidence"] = item["score"]
+        elif res["applied"] == "none":
+            out["verdict"] = "not_found"
+            out["items"] = []
+        return out
 
     def _build_result(self, prepared_uris, verdict, ranked, n_rows, compare_ms):
         items = []
@@ -284,6 +328,7 @@ class SearchService:
                 "ms": round(compare_ms, 1),
             },
             "aggregation": "prototype" if self.prototype_mode else "max",
+            "llm": verdict.get("llm"),
             "prepared_query": prepared_uris[best_q] if prepared_uris else None,
             "prepared_query_all": prepared_uris,
             "model": self.meta["model"],

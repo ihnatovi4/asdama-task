@@ -257,3 +257,69 @@ def test_prototype_aggregation_mode(tmp_path):
     # постороннее фото → не найдено (max-поведение улик не искажается)
     res3 = svc.search_bytes(make_photo((2, 3, 4)))
     assert res3["verdict"] == "not_found"
+
+
+def test_llm_overlay_promotes_ambiguous_to_exact(tmp_path):
+    """D37: LLM-арбитр переводит «несколько вариантов» в exact по выбранному
+    кандидату; результат несёт llm-пометку."""
+    data_dir, cfg_path, photos = setup_catalog(tmp_path)
+    cfg = load_config(cfg_path)
+    cfg["llm"] = {"enabled": True, "stub": True, "stub_answer": "1", "stub_confidence": 100}
+    cfg["decision"] = {**cfg["decision"], "t_exact": 0.99, "t_match": 0.05}
+    svc = SearchService(cfg, stub=True, data_dir=data_dir)
+    svc.build_index()
+    res = svc.search_bytes(make_photo((5, 6, 7)))  # чужой цвет → скоры низкие → ambiguous
+    assert res["verdict"] == "exact"
+    assert res["llm"]["applied"] == "candidate"
+    assert len(res["items"]) == 1
+
+
+def test_llm_overlay_none_gives_not_found(tmp_path):
+    data_dir, cfg_path, photos = setup_catalog(tmp_path)
+    cfg = load_config(cfg_path)
+    cfg["llm"] = {"enabled": True, "stub": True, "stub_answer": "none", "stub_confidence": 100}
+    cfg["decision"] = {**cfg["decision"], "t_exact": 0.99, "t_match": 0.05}
+    svc = SearchService(cfg, stub=True, data_dir=data_dir)
+    svc.build_index()
+    res = svc.search_bytes(make_photo((5, 6, 7)))  # тот же ambiguous-кейс, что в promote-тесте
+    assert res["verdict"] == "not_found"
+    assert res["llm"]["applied"] == "none"
+    assert res["items"] == []
+
+
+def test_llm_overlay_low_confidence_falls_back(tmp_path):
+    data_dir, cfg_path, photos = setup_catalog(tmp_path)
+    cfg = load_config(cfg_path)
+    cfg["llm"] = {"enabled": True, "stub": True, "stub_answer": "1",
+                  "stub_confidence": 50, "min_confidence": 60}
+    cfg["decision"] = {**cfg["decision"], "t_exact": 0.99, "t_match": 0.05}
+    svc = SearchService(cfg, stub=True, data_dir=data_dir)
+    svc.build_index()
+    res = svc.search_bytes(make_photo((5, 6, 7)))
+    assert res["verdict"] == "ambiguous"
+    assert res["llm"]["applied"] == "low_confidence"
+
+
+def test_llm_overlay_respects_guard(tmp_path):
+    """Guard D16 приоритетнее LLM: пониженное «подозрительным» фото exact
+    не поднимается обратно даже уверенным LLM."""
+    data_dir, cfg_path, photos = setup_catalog(tmp_path)
+    cfg = load_config(cfg_path)
+    cfg["llm"] = {"enabled": True, "stub": True, "stub_answer": "1", "stub_confidence": 100}
+    cfg["decision"] = {**cfg["decision"], "suspicious_floor": 1.5}  # floor выше 1.0: любой exact понижается
+    svc = SearchService(cfg, stub=True, data_dir=data_dir)
+    svc.build_index()
+    svc.suspicious_keys = {(222, 1)}  # фото №1 товара 222 — «подозрительное»
+    res = svc.search_bytes(photos[222][0])  # exact 100% → guard понижает → LLM не вызывается
+    assert res["verdict"] == "ambiguous"
+    assert res["llm"] is None  # LLM не вызывался: guard приоритетнее
+
+
+def test_llm_disabled_leaves_verdicts_alone(tmp_path):
+    data_dir, cfg_path, photos = setup_catalog(tmp_path)
+    cfg = load_config(cfg_path)  # llm-секции нет
+    svc = SearchService(cfg, stub=True, data_dir=data_dir)
+    svc.build_index()
+    res = svc.search_bytes(photos[222][0])
+    assert res["verdict"] == "exact"
+    assert res["llm"] is None

@@ -1,0 +1,190 @@
+"""LLM-арбитр (D37): визуальная проверка кандидатов после эмбеддинг-ранжирования.
+
+Идея пользователя: найденные похожие фото отдать внешней LLM для точного
+определения товара. Замер на живом eval (work/llm_experiment.py): strict
+13% → 40% при неизменном top-3.
+
+Контракт (важно для ТЗ «названия только из каталога»): LLM ничего не
+генерирует — только выбирает одного из кандидатов или «none». Имя товара
+всегда подставляется сервисом по артикулу.
+
+Провайдер — любой OpenAI-совместимый (OpenRouter, ollama, …): POST /chat/
+completions с картинками в base64. Ядро остаётся офлайн: при llm.enabled=false
+или отсутствии ключа арбитр недоступен, поиск работает как раньше.
+"""
+import base64
+import io
+import json
+import os
+import re
+
+import httpx
+from PIL import Image
+
+API_URL_DEFAULT = "https://openrouter.ai/api/v1/chat/completions"
+
+PROMPT = """Ты помогаешь найти карточку игрушки на Wildberries по фото из отзыва.
+Первое изображение — ФОТО ЗАПРОСА (фото покупателя). Дальше — КАНДИДАТЫ 1..{n}
+из каталога (по одному фото на кандидата).
+
+Задача: определить, какая карточка показывает ТОТ ЖЕ САМЫЙ объект, что и на фото
+запроса: совпадают тип игрушки, цвет, форма, детали. Расцветка — ключевой признак.
+Если ни один кандидат не показывает тот же объект — ответь "none".
+Не придумывай объекты: выбирай только из кандидатов или "none".
+
+Ответ строго в JSON без пояснений:
+{{"answer": "none" или номер кандидата "1".."n", "confidence": 0-100, "reason": "до 200 символов"}}"""
+
+
+def jpeg_b64(img_bytes, max_side=448):
+    """Байты фото (или путь к файлу) → JPEG data-URI с прижатием размера."""
+    if isinstance(img_bytes, str):
+        img = Image.open(img_bytes)
+    else:
+        img = Image.open(io.BytesIO(img_bytes))
+    img = img.convert("RGB")
+    w, h = img.size
+    scale = max_side / max(w, h)
+    if scale < 1:
+        img = img.resize((round(w * scale), round(h * scale)), Image.LANCZOS)
+    buf = io.BytesIO()
+    img.save(buf, format="JPEG", quality=82)
+    return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
+
+
+def parse_reply(text):
+    """Ответ модели → {answer: 1..n|None, confidence: int, reason: str} или None.
+
+    Терпим к ```json-ограждениям и reasoning-моделям, у которых JSON внутри
+    рассуждений (content пустой), — берём последний блок {...} с "answer".
+    """
+    if not text:
+        return None
+    text = text.strip()
+    if text.startswith("```"):
+        text = text.split("```")[1].strip().lstrip("json").strip()
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError:
+        blocks = re.findall(r"\{[^{}]*\"answer\"[^{}]*\}", text, re.S)
+        if not blocks:
+            return None
+        try:
+            data = json.loads(blocks[-1])
+        except json.JSONDecodeError:
+            return None
+    try:
+        conf = int(data.get("confidence", 0))
+    except (TypeError, ValueError):
+        conf = 0
+    return {"raw_answer": str(data.get("answer", "none")).strip().lower(),
+            "confidence": max(0, min(100, conf)),
+            "reason": str(data.get("reason", ""))[:200]}
+
+
+class LlmArbiter:
+    """Реальный арбитр: OpenAI-совместимый HTTP-провайдер с vision."""
+
+    def __init__(self, llm_cfg):
+        self.cfg = llm_cfg or {}
+        self.enabled = bool(self.cfg.get("enabled"))
+        self.model = self.cfg.get("model", "")
+        self.api_url = self.cfg.get("api_url") or API_URL_DEFAULT
+        self.min_confidence = int(self.cfg.get("min_confidence", 60))
+        self.timeout_s = float(self.cfg.get("timeout_s", 60))
+        self.api_key = self._read_key()
+        self.name = self.model or "llm"
+
+    def _read_key(self):
+        key = os.environ.get(self.cfg.get("api_key_env") or "ASDAMA_LLM_API_KEY")
+        if key:
+            return key.strip()
+        key_file = self.cfg.get("api_key_file")
+        if key_file:
+            path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), key_file)
+            if os.path.exists(path):
+                return open(path, encoding="utf-8").read().strip()
+        return None
+
+    def available(self):
+        """Готов ли арбитр: включён, есть модель и ключ."""
+        return bool(self.enabled and self.model and self.api_key)
+
+    def arbitrate(self, query_images, candidates):
+        """query_images — до 3 байтовых фото запроса; candidates — список
+        {product_id, path} (по одному «сработавшему» фото на карточку).
+        Возвращает {answer: 1..n|None, confidence, reason} или None при сбое —
+        вызывающий код тогда просто оставляет эмбеддинг-вердикт."""
+        if not self.available() or not candidates or not query_images:
+            return None
+        n = len(candidates)
+        content = [{"type": "text", "text": PROMPT.format(n=n)}]
+        for img in query_images[:3]:
+            content.append({"type": "image_url", "image_url": {"url": jpeg_b64(img)}})
+        for i, c in enumerate(candidates, 1):
+            content.append({"type": "text", "text": "КАНДИДАТ %d:" % i})
+            content.append({"type": "image_url", "image_url": {"url": jpeg_b64(c["path"])}})
+        body = {"model": self.model, "temperature": 0, "max_tokens": 1200,
+                "messages": [{"role": "user", "content": content}]}
+        headers = {"Authorization": "Bearer " + self.api_key, "Content-Type": "application/json"}
+        try:
+            r = httpx.post(self.api_url, headers=headers, json=body, timeout=self.timeout_s)
+            r.raise_for_status()
+            msg = r.json()["choices"][0]["message"]
+            reply = parse_reply((msg.get("content") or "") + "\n" + (msg.get("reasoning") or ""))
+        except Exception as e:  # сеть/таймаут/формат — фолбэк без LLM (D37)
+            print("[llm] арбитраж не удался: %s" % e, flush=True)
+            return None
+        if not reply:
+            return None
+        raw = reply["raw_answer"]
+        idx = None
+        for i in range(1, n + 1):
+            if raw == str(i) or raw in ("кандидат %d" % i, "%d" % i):
+                idx = i
+                break
+        conf = reply["confidence"]
+        if conf < self.min_confidence:
+            return {"answer": None, "confidence": conf, "reason": reply["reason"],
+                    "applied": "low_confidence"}
+        return {"answer": idx, "confidence": conf, "reason": reply["reason"],
+                "applied": "none" if idx is None else "candidate"}
+
+
+class StubArbiter:
+    """Детерминированная заглушка для тестов (как StubEmbedder): ответ задаётся
+    в конфиге llm.stub_answer ("1".."n"|"none") и llm.stub_confidence.
+    Активна только когда llm-секция явно включена — старые тесты без llm
+    в конфиге продолжают работать как раньше."""
+
+    def __init__(self, llm_cfg):
+        self.cfg = llm_cfg or {}
+        self.min_confidence = int(self.cfg.get("min_confidence", 60))
+        self.name = "stub-llm"
+        self.enabled = bool(self.cfg.get("enabled"))
+        self.api_key = "stub"
+
+    def available(self):
+        return self.enabled
+
+    def arbitrate(self, query_images, candidates):
+        raw = str(self.cfg.get("stub_answer", "1")).lower()
+        n = len(candidates)
+        idx = None
+        for i in range(1, n + 1):
+            if raw == str(i):
+                idx = i
+                break
+        conf = int(self.cfg.get("stub_confidence", 100))
+        if conf < self.min_confidence:
+            return {"answer": None, "confidence": conf, "reason": "stub",
+                    "applied": "low_confidence"}
+        return {"answer": idx, "confidence": conf, "reason": "stub",
+                "applied": "none" if idx is None else "candidate"}
+
+
+def get_arbiter(cfg, stub=False):
+    llm_cfg = cfg.get("llm") or {}
+    if stub or llm_cfg.get("stub"):
+        return StubArbiter(llm_cfg)
+    return LlmArbiter(llm_cfg)

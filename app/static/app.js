@@ -87,7 +87,15 @@ function renderVerdict(res) {
   const conf = res.verdict === 'not_found'
     ? 'лучшее сходство ' + fmtPct(res.best_score) + ' — ниже порога'
     : 'уверенность ' + fmtPct(res.best_score);
-  el.innerHTML = VERDICTS[res.verdict] + ' <span class="conf">(' + conf + ')</span>';
+  let llmLine = '';
+  if (res.llm) {
+    const what = res.llm.applied === 'candidate' ? 'подтверждено' :
+      (res.llm.applied === 'none' ? 'совпадений не найдено' : 'не уверена — оставлен результат порогов');
+    llmLine = '<div class="meta">визуальная проверка LLM (' + escapeHtml(res.llm.model) +
+      '): ' + what + ' · уверенность ' + res.llm.confidence + '%' +
+      (res.llm.reason ? ' — ' + escapeHtml(res.llm.reason) : '') + '</div>';
+  }
+  el.innerHTML = VERDICTS[res.verdict] + ' <span class="conf">(' + conf + ')</span>' + llmLine;
 }
 
 function resultCard(it) {
