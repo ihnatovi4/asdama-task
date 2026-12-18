@@ -154,6 +154,12 @@ def create_app(cfg=None, service=None, config_path=None, base_cmd=None):
             },
         }
 
+    @app.post("/api/llm/check")
+    def llm_check():
+        """Кнопка «Проверить» в настройках: короткий реальный вызов провайдера."""
+        from .llm import LlmArbiter
+        return LlmArbiter(svc.cfg.get("llm") or {}).ping()
+
     @app.post("/api/base/clear")
     def clear_base():
         """«Очистить базу данных»: catalog.json + фото + индекс + кэш эмбеддингов.

@@ -163,19 +163,38 @@
       </div>
 
       <div class="card">
-        <h2>LLM-арбитр <span class="meta">(визуальная проверка «нескольких вариантов», D37)</span></h2>
-        <div class="settings-grid">
-          <label class="check"><input type="checkbox" id="cfg_llm_enabled"> включить проверку LLM</label>
-          <label>модель <input type="text" id="cfg_llm_model" class="wide"></label>
-          <label>api_url <input type="text" id="cfg_llm_url" class="wide"></label>
-          <label>min_confidence (ниже — откат к порогам) <input type="number" id="cfg_llm_minconf" step="1" min="0" max="100"></label>
-          <label>timeout_s <input type="number" id="cfg_llm_timeout" step="5" min="5" max="300"></label>
-          <label>ключ API <input type="password" id="cfg_llm_key" autocomplete="off"></label>
+        <h2>LLM-арбитр <span class="meta">(визуальная проверка спорных результатов внешней моделью, D37)</span></h2>
+        <div class="llm-grid">
+          <label class="check"><input type="checkbox" id="cfg_llm_enabled"> проверять спорные результаты («несколько вариантов») через LLM</label>
+          <div class="field">
+            <label for="cfg_llm_model">Модель</label>
+            <input type="text" id="cfg_llm_model" class="wide" placeholder="nvidia/nemotron-3.5-super-vl:free">
+            <div class="hint">любая vision-модель OpenAI-совместимого провайдера (OpenRouter, ollama); у бесплатных моделей OpenRouter суффикс «:free»</div>
+          </div>
+          <div class="field">
+            <label for="cfg_llm_url">Адрес API</label>
+            <input type="text" id="cfg_llm_url" class="wide">
+            <div class="hint">эндпоинт /chat/completions провайдера; для OpenRouter менять не нужно</div>
+          </div>
+          <div class="field">
+            <label for="cfg_llm_key">Ключ API</label>
+            <input type="password" id="cfg_llm_key" autocomplete="off">
+            <div class="hint">сохраняется в llm.key в корне репо (в git не попадает); оставьте пустым, если ключ уже задан переменной окружения или ранее</div>
+          </div>
+          <div class="field">
+            <label for="cfg_llm_minconf">Порог уверенности LLM, %</label>
+            <input type="number" id="cfg_llm_minconf" step="1" min="0" max="100">
+            <div class="hint">выбор кандидата принимается, если LLM уверена хотя бы на столько; иначе остаётся результат порогов поиска</div>
+          </div>
+          <div class="field">
+            <label for="cfg_llm_timeout">Таймаут запроса, сек</label>
+            <input type="number" id="cfg_llm_timeout" step="5" min="5" max="300">
+            <div class="hint">сколько ждать ответ модели; при сбое поиск продолжается без LLM</div>
+          </div>
         </div>
-        <div class="meta" id="llmKeyState">—</div>
         <div class="row">
-          <button id="applyLlm">Применить LLM</button>
-          <button id="saveLlmKey">Сохранить ключ (llm.key, вне git)</button>
+          <button id="applyLlm" class="primary">Применить LLM</button>
+          <button id="checkLlm">Проверить</button>
         </div>
         <div id="llmStatus" class="meta"></div>
       </div>

@@ -250,10 +250,6 @@ async function refreshConfig() {
   $('cfg_llm_timeout').value = ll.timeout_s ?? 60;
   $('cfg_llm_key').value = '';  // ключ не возвращаем никогда — только маска
   $('cfg_llm_key').placeholder = ll.api_key_masked ? 'задан: ' + ll.api_key_masked : 'не задан';
-  $('llmKeyState').textContent = 'ключ: ' + (ll.api_key_set
-    ? 'задан (' + (ll.api_key_masked || '••••') + ', источник: ' + (ll.api_key_source || '—') + ')'
-    : 'не задан (env ' + (ll.api_key_env || 'ASDAMA_LLM_API_KEY') + ', файл llm.key или llm.api_key_file)') +
-    ' · арбитр ' + (ll.available ? 'готов' : 'не готов');
 }
 
 const llmFromUi = () => ({
@@ -264,15 +260,26 @@ const llmFromUi = () => ({
   timeout_s: parseInt($('cfg_llm_timeout').value, 10),
 });
 
-$('applyLlm').addEventListener('click', () => postConfig({ llm: llmFromUi() }, 'llmStatus'));
-
-$('saveLlmKey').addEventListener('click', async () => {
+$('applyLlm').addEventListener('click', async () => {
+  const payload = llmFromUi();
   const key = $('cfg_llm_key').value.trim();
-  if (!key) { $('llmStatus').textContent = 'введите ключ в поле выше'; return; }
-  const r = await postConfig({ llm: { api_key: key } }, 'llmStatus');
+  if (key) payload.api_key = key;  // пустое/замаскированное значение сервер игнорирует
+  const r = await postConfig({ llm: payload }, 'llmStatus');
   if (r) {
     $('cfg_llm_key').value = '';
     refreshConfig();
+  }
+});
+
+$('checkLlm').addEventListener('click', async () => {
+  $('llmStatus').textContent = 'проверка доступности модели…';
+  try {
+    const r = await (await fetch('/api/llm/check', { method: 'POST' })).json();
+    $('llmStatus').textContent = r.ok
+      ? '✓ модель отвечает: ' + r.model + ' (' + r.latency_ms + ' мс)'
+      : '✗ недоступна: ' + (r.error || '?');
+  } catch (e) {
+    $('llmStatus').textContent = 'ошибка проверки: ' + e;
   }
 });
 

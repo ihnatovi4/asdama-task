@@ -139,6 +139,27 @@ class LlmArbiter:
         """Готов ли арбитр: включён, есть модель и ключ."""
         return bool(self.enabled and self.model and self.api_key)
 
+    def ping(self):
+        """«Проверить» в настройках: короткий реальный вызов без картинок —
+        проверяет ключ, модель и сеть. Возвращает {ok, model?, latency_ms?, error?}."""
+        if not self.available():
+            return {"ok": False, "error": "арбитр выключен или ключ не задан"}
+        import time
+        t0 = time.time()
+        body = {"model": self.model, "temperature": 0, "max_tokens": 5,
+                "messages": [{"role": "user", "content": "ping"}]}
+        headers = {"Authorization": "Bearer " + self.api_key, "Content-Type": "application/json"}
+        try:
+            r = httpx.post(self.api_url, headers=headers, json=body, timeout=self.timeout_s)
+            r.raise_for_status()
+            data = r.json()
+            if data.get("error"):
+                return {"ok": False, "error": str(data["error"])[:200]}
+            return {"ok": True, "model": self.model,
+                    "latency_ms": int((time.time() - t0) * 1000)}
+        except Exception as e:
+            return {"ok": False, "error": str(e)[:200]}
+
     def arbitrate(self, query_images, candidates):
         """query_images — до 3 байтовых фото запроса; candidates — список
         {product_id, path} (по одному «сработавшему» фото на карточку).
