@@ -33,11 +33,19 @@ async function refresh() {
   }
 }
 
-document.getElementById('saveCfg').addEventListener('click', async () => {
+/* Автосохранение настроек без кнопки «Сохранить» (0.2.3): адрес — при выходе
+   из поля, фильтр «только ASDAMA» — при переключении; перед отправкой адрес
+   дополнительно сохраняется сам (см. postBtn). */
+document.getElementById('ingest').addEventListener('change', async (e) => {
+  await chrome.runtime.sendMessage({ type: 'wb-set-config', ingest: e.target.value });
+  setStatus('адрес сохранён', 'ok');
+  refresh();
+});
+
+document.getElementById('onlyAsdama').addEventListener('change', async (e) => {
   await chrome.runtime.sendMessage({
     type: 'wb-set-config',
-    filterMode: document.getElementById('onlyAsdama').checked ? 'asdama' : 'all',
-    ingest: document.getElementById('ingest').value,
+    filterMode: e.target.checked ? 'asdama' : 'all',
   });
   setStatus('настройки сохранены', 'ok');
   refresh();
