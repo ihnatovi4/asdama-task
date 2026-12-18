@@ -461,6 +461,6 @@ def run(cfg=None, stub=False):
     port = int(cfg.get("server", {}).get("port", 8765))
     app = create_app(cfg, SearchService(cfg, stub=stub))
     print("Веб-интерфейс:            http://%s:%d/" % (host, port))
-    print("Адрес приёма расширения:  http://%s:%d/ingest  (вставьте в popup расширения)" % (host, port))
+    print("Адрес для popup расширения: http://%s:%d  (база без путей — /ingest и /ingest-eval подставятся сами)" % (host, port))
     print("Приём фото для проверки:  http://%s:%d/ingest-eval  (тот же адрес в popup, путь подставится)" % (host, port))
     uvicorn.run(app, host=host, port=port, log_level="warning")

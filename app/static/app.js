@@ -366,10 +366,10 @@ async function refreshIndexTab() {
   refreshBaseTab(b);
   const s = st.stats || {};
   const el = $('indexStats');
-  // адрес приёма расширения = origin этой страницы + /ingest (совпадает с тем,
-  // что сервер печатает при старте; копится кнопкой «Копировать»)
-  const ingestUrl = location.origin + '/ingest';
-  $('ingestAddr').textContent = ingestUrl;
+  // адрес сервера для расширения = origin этой страницы, без путей (0.3.4:
+  // в popup вставляется только база — /ingest и /ingest-eval подставляются
+  // сами); совпадает с тем, что сервер печатает при старте
+  $('ingestAddr').textContent = location.origin;
   if (s.indexed) {
     const model = String(s.model || '').replace('hf-hub:Marqo/', 'Marqo/');
     el.innerHTML = 'в индексе: <b>' + s.num_products + '</b> товаров · <b>' + s.num_photos + '</b> фото · dim ' +
