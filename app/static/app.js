@@ -241,12 +241,11 @@ function renderResults(res) {
   const results = $('results');
   res.items.forEach((it) => results.appendChild(resultCard(it)));
   // D44: невыбранные LLM кандидаты — вторичной секцией под основными карточками
+  // (причина решения уже видна в строке вердикта, в заголовок не дублируем)
   if (res.llm && res.llm_others && res.llm_others.length) {
     const head = document.createElement('div');
-    head.className = 'meta';
-    head.style.margin = '10px 2px 0';
-    head.textContent = 'Остальные кандидаты, отклонённые проверкой LLM' +
-      (res.llm.reason ? ' («' + res.llm.reason + '»)' : '') + ':';
+    head.className = 'others-head';
+    head.textContent = 'Отклонены проверкой LLM';
     results.appendChild(head);
     res.llm_others.forEach((it) => results.appendChild(resultCard(it)));
   }
