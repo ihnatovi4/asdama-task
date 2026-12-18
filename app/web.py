@@ -264,8 +264,9 @@ def create_app(cfg=None, service=None, config_path=None, base_cmd=None):
 
     @app.post("/api/config/save")
     def save_config():
-        """«Сохранить по умолчанию»: decision/preprocess/model — в config.yaml
-        (server/collect не трогаем: порт из окружения в файл не попадает)."""
+        """Персистентность «Применить»: decision/preprocess/model/llm — в
+        config.yaml (server/collect не трогаем: порт из окружения в файл не
+        попадает). Вызывается автоматически кнопками «Применить и сохранить»."""
         current = {}
         if os.path.exists(config_path):
             with open(config_path, "r", encoding="utf-8") as f:

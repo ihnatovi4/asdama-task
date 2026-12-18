@@ -294,14 +294,9 @@ $('applyLlm').addEventListener('click', async () => {
   const payload = llmFromUi();
   const key = $('cfg_llm_key').value.trim();
   if (key) payload.api_key = key;  // пустое/замаскированное значение сервер игнорирует
-  const r = await postConfig({ llm: payload }, 'llmStatus');
+  const r = await applyAndSave({ llm: payload }, 'llmStatus');
   if (r) {
     $('cfg_llm_key').value = '';
-    // применённое сохраняем сразу: иначе переживает только до перезапуска сервера
-    const s = await (await fetch('/api/config/save', { method: 'POST' })).json();
-    $('llmStatus').textContent = s.ok
-      ? 'применено и сохранено в config.yaml: ' + r.changed.join(', ')
-      : 'применено, но НЕ сохранено (ошибка записи config.yaml)';
     refreshConfig();
   }
 });
@@ -335,21 +330,23 @@ const decisionFromUi = () => ({
   variant_gap: parseFloat($('cfg_variant_gap').value),
 });
 
-$('applyCfg').addEventListener('click', () => postConfig({
+/* Применить = применить И сохранить в config.yaml (одна кнопка на действие,
+ * отдельной «Сохранить по умолчанию» нет — пожелание пользователя 2026-12-18). */
+async function applyAndSave(body, statusEl) {
+  const r = await postConfig(body, statusEl);
+  if (!r) return null;
+  const s = await (await fetch('/api/config/save', { method: 'POST' })).json();
+  $(statusEl).textContent = s.ok
+    ? 'применено и сохранено в config.yaml: ' + r.changed.join(', ')
+    : 'применено, но НЕ сохранено (ошибка записи config.yaml)';
+  return r;
+}
+
+$('applyCfg').addEventListener('click', () => applyAndSave({
   decision: decisionFromUi(),
 }, 'cfgStatus'));
 
-$('saveCfg').addEventListener('click', async () => {
-  const r = await postConfig({
-    decision: decisionFromUi(),
-  }, 'cfgStatus');
-  if (r) {
-    const s = await (await fetch('/api/config/save', { method: 'POST' })).json();
-    $('cfgStatus').textContent = s.ok ? 'сохранено в config.yaml по умолчанию' : 'ошибка сохранения';
-  }
-});
-
-$('applyPrep').addEventListener('click', () => postConfig({
+$('applyPrep').addEventListener('click', () => applyAndSave({
   preprocess: {
     input_size: parseInt($('cfg_input_size').value, 10),
     rembg: $('cfg_rembg').checked,
