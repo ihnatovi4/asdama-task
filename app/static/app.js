@@ -297,6 +297,11 @@ $('applyLlm').addEventListener('click', async () => {
   const r = await postConfig({ llm: payload }, 'llmStatus');
   if (r) {
     $('cfg_llm_key').value = '';
+    // применённое сохраняем сразу: иначе переживает только до перезапуска сервера
+    const s = await (await fetch('/api/config/save', { method: 'POST' })).json();
+    $('llmStatus').textContent = s.ok
+      ? 'применено и сохранено в config.yaml: ' + r.changed.join(', ')
+      : 'применено, но НЕ сохранено (ошибка записи config.yaml)';
     refreshConfig();
   }
 });
