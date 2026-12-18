@@ -71,19 +71,33 @@ async function loadStats() {
 
 let searchTimer = null;
 
+function stageChip(stage, ms) {
+  const chip = document.createElement('span');
+  chip.className = 'stage-chip';
+  chip.innerHTML = '<span class="stage-name"></span><b></b>';
+  chip.querySelector('.stage-name').textContent = stage;
+  chip.querySelector('b').textContent = (ms / 1000).toFixed(2) + ' с';
+  return chip;
+}
+
+function appendStage(el, chip) {
+  if (el.children.length) {
+    const sep = document.createElement('span');
+    sep.className = 'stage-sep';
+    sep.textContent = '→';
+    el.appendChild(sep);
+  }
+  el.appendChild(chip);
+}
+
 function renderStage(ev) {
   const el = $('stages');
   el.hidden = false;
-  let item = document.getElementById('stage-' + ev.stage);
-  if (!item) {
-    item = document.createElement('span');
-    item.id = 'stage-' + ev.stage;
-    if (el.textContent) el.appendChild(document.createTextNode(' → '));
-    el.appendChild(item);
-  }
-  let text = ev.stage + ' ' + ev.ms + ' мс';
-  if (ev.compared) text += ' (' + ev.compared.products + ' товаров, ' + ev.compared.rows + ' фото)';
-  item.textContent = text;
+  const chip = stageChip(ev.stage, ev.ms);
+  chip.id = 'stage-' + ev.stage;
+  const old = document.getElementById('stage-' + ev.stage);
+  if (old) el.replaceChild(chip, old);
+  else appendStage(el, chip);
 }
 
 function renderVerdict(res) {
@@ -234,7 +248,9 @@ async function doSearch(files) {
         throw new Error(err.detail || 'HTTP ' + resp.status);
       }
       res = await resp.json();
-      $('stages').textContent = res.stages.map((s) => s.stage + ' ' + s.ms + ' мс').join(' → ');
+      const st = $('stages');
+      st.textContent = '';
+      res.stages.forEach((s) => appendStage(st, stageChip(s.stage, s.ms)));
     }
     prepRow.innerHTML = '';
     (res.prepared_query_all || []).forEach((uri) => {
