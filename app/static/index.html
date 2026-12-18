@@ -181,17 +181,14 @@
           <div class="field">
             <label for="cfg_llm_model">Модель</label>
             <input type="text" id="cfg_llm_model" placeholder="nvidia/nemotron-3.5-super-vl:free">
-            <span class="hint">любая vision-модель OpenAI-совместимого провайдера (OpenRouter, ollama); у бесплатных моделей OpenRouter суффикс «:free»</span>
           </div>
           <div class="field">
             <label for="cfg_llm_url">Адрес API</label>
             <input type="text" id="cfg_llm_url">
-            <span class="hint">эндпоинт чата провайдера: OpenAI-формат …/chat/completions, Anthropic-формат …/v1/messages (например, z.ai: https://api.z.ai/api/anthropic/v1/messages) — формат определяется автоматически по слову «anthropic» в адресе; для OpenRouter менять не нужно</span>
           </div>
           <div class="field">
             <label for="cfg_llm_key">Ключ API</label>
             <input type="password" id="cfg_llm_key" autocomplete="off">
-            <span class="hint">сохраняется в llm.key (в git не попадает); оставьте пустым, если ключ уже задан переменной окружения или ранее</span>
           </div>
           <div class="field">
             <label for="cfg_llm_minconf">Порог уверенности LLM, %</label>
@@ -199,9 +196,8 @@
             <span class="hint">выбор кандидата принимается, если LLM уверена хотя бы на столько; иначе остаётся результат порогов поиска</span>
           </div>
           <div class="field">
-            <label for="cfg_llm_timeout">Таймаут запроса, сек</label>
+            <label for="cfg_llm_timeout">Таймаут запроса к модели, сек</label>
             <input type="number" id="cfg_llm_timeout" step="5" min="5" max="300">
-            <span class="hint">сколько ждать ответ модели; при сбое поиск продолжается без LLM</span>
           </div>
           <div class="field">
             <label for="cfg_llm_thinking">Рассуждения</label>
@@ -210,7 +206,6 @@
               <option value="low">низкий</option>
               <option value="off">выключены</option>
             </select>
-            <span class="hint">у thinking-моделей (GLM…) «низкий» ускоряет проверку в разы, «выключены» — ещё быстрее; работает с адресом Anthropic (z.ai)</span>
           </div>
         </div>
         <div class="row">
