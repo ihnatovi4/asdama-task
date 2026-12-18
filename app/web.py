@@ -146,7 +146,7 @@ def create_app(cfg=None, service=None, config_path=None, base_cmd=None):
         предобработка — с предупреждением (индекс становится устаревшим, D3)."""
         changed = []
         decision = body.get("decision") or {}
-        for key in ("t_exact", "t_match", "margin", "suspicious_floor"):
+        for key in ("t_exact", "t_match", "margin", "variant_gap", "suspicious_floor"):
             if key in decision:
                 try:
                     svc.cfg.setdefault("decision", {})[key] = float(decision[key])

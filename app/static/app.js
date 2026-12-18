@@ -215,6 +215,7 @@ async function refreshConfig() {
   $('cfg_t_match').value = (c.decision.t_match ?? 0.75).toFixed(2);
   $('cfg_margin').value = (c.decision.margin ?? 0.02).toFixed(2);
   $('cfg_top_k').value = c.decision.top_k ?? 3;
+  $('cfg_variant_gap').value = (c.decision.variant_gap ?? 0).toFixed(2);
   $('cfg_input_size').value = c.preprocess.input_size ?? 224;
   $('cfg_rembg').checked = !!c.preprocess.rembg;
   $('prepWarn').hidden = !c.stale;
@@ -229,23 +230,21 @@ async function postConfig(body, statusEl) {
   return r;
 }
 
+const decisionFromUi = () => ({
+  t_exact: parseFloat($('cfg_t_exact').value),
+  t_match: parseFloat($('cfg_t_match').value),
+  margin: parseFloat($('cfg_margin').value),
+  top_k: parseInt($('cfg_top_k').value, 10),
+  variant_gap: parseFloat($('cfg_variant_gap').value),
+});
+
 $('applyCfg').addEventListener('click', () => postConfig({
-  decision: {
-    t_exact: parseFloat($('cfg_t_exact').value),
-    t_match: parseFloat($('cfg_t_match').value),
-    margin: parseFloat($('cfg_margin').value),
-    top_k: parseInt($('cfg_top_k').value, 10),
-  },
+  decision: decisionFromUi(),
 }, 'cfgStatus'));
 
 $('saveCfg').addEventListener('click', async () => {
   const r = await postConfig({
-    decision: {
-      t_exact: parseFloat($('cfg_t_exact').value),
-      t_match: parseFloat($('cfg_t_match').value),
-      margin: parseFloat($('cfg_margin').value),
-      top_k: parseInt($('cfg_top_k').value, 10),
-    },
+    decision: decisionFromUi(),
   }, 'cfgStatus');
   if (r) {
     const s = await (await fetch('/api/config/save', { method: 'POST' })).json();

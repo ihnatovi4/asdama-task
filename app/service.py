@@ -256,11 +256,14 @@ class SearchService:
         best_q = ranked[0].get("query_i", 0) if ranked else 0
         return {
             "verdict": verdict["verdict"],
-            "verdict_text": {
-                "exact": "Точное совпадение",
-                "ambiguous": "Точный товар не определён — возможно несколько вариантов",
-                "not_found": "Товар не найден в тестовой базе",
-            }[verdict["verdict"]],
+            "verdict_text": (
+                "Наиболее вероятный товар — отрыв от остальных велик, "
+                "но до «точного совпадения» не хватило уверенности"
+                if verdict.get("single") else {
+                    "exact": "Точное совпадение",
+                    "ambiguous": "Точный товар не определён — возможно несколько вариантов",
+                    "not_found": "Товар не найден в тестовой базе",
+                }[verdict["verdict"]]),
             "items": items,
             "best_score": round(verdict["best_score"], 4) if verdict["best_score"] is not None else None,
             "stages": [],

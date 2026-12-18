@@ -127,6 +127,7 @@
           <label>T_match (порог «нескольких вариантов») <input type="number" id="cfg_t_match" step="0.01" min="0" max="1"></label>
           <label>margin (отрыв от второго места) <input type="number" id="cfg_margin" step="0.01" min="0" max="1"></label>
           <label>top_k (макс. карточек в «нескольких вариантах») <input type="number" id="cfg_top_k" step="1" min="1" max="3"></label>
+          <label>variant_gap (отрыв, при котором остаётся только лидер; 0 — все) <input type="number" id="cfg_variant_gap" step="0.01" min="0" max="1"></label>
         </div>
         <div class="row">
           <button id="applyCfg">Применить (без переиндексации)</button>

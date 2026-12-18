@@ -68,3 +68,41 @@ def test_thresholds_from_cfg_not_hardcoded():
     assert decide([item(1, 0.55), item(2, 0.30)], cfg)["verdict"] == "exact"  # отрыв 0.25 ≥ margin
     assert decide([item(1, 0.55), item(2, 0.52)], cfg)["verdict"] == "ambiguous"  # отрыв 0.03 < margin
     assert decide([item(1, 0.29)], cfg)["verdict"] == "not_found"
+
+
+def test_variant_gap_hides_tail_when_lead_is_big():
+    """D35 (идея пользователя): большой отрыв топ-1 в «несколько вариантов» —
+    хвост не показываем, остаётся только лидер (single=True)."""
+    scored = [
+        {"product_id": 1, "score": 0.729},
+        {"product_id": 2, "score": 0.607},
+        {"product_id": 3, "score": 0.58},
+    ]
+    res = decide(scored, {"t_exact": 0.80, "t_match": 0.70, "margin": 0.02,
+                                   "top_k": 3, "variant_gap": 0.05})
+    assert res["verdict"] == "ambiguous"
+    assert [it["product_id"] for it in res["items"]] == [1]
+    assert res["single"] is True
+
+
+def test_variant_gap_keeps_variants_when_scores_are_close():
+    """Настоящие конкурирующие варианты (близнецы-расцветки, отрыв ≤0.023 на
+    живом eval) — показываем все top_k, single не выставляется."""
+    scored = [
+        {"product_id": 1, "score": 0.782},
+        {"product_id": 2, "score": 0.762},
+        {"product_id": 3, "score": 0.75},
+    ]
+    res = decide(scored, {"t_exact": 0.80, "t_match": 0.70, "margin": 0.02,
+                                   "top_k": 3, "variant_gap": 0.05})
+    assert res["verdict"] == "ambiguous"
+    assert len(res["items"]) == 3
+    assert "single" not in res
+
+
+def test_variant_gap_off_by_default():
+    """Без ключа (или 0) поведение прежнее — все top_k."""
+    scored = [{"product_id": 1, "score": 0.729}, {"product_id": 2, "score": 0.5}]
+    assert len(decide(scored, {"t_match": 0.70, "top_k": 3})["items"]) == 2
+    res = decide(scored, {"t_match": 0.70, "top_k": 3, "variant_gap": 0})
+    assert len(res["items"]) == 2

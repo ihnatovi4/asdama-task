@@ -30,10 +30,17 @@ def decide(scored, cfg):
     if s1 >= t_exact and (s1 - s2) >= margin:
         return {"verdict": "exact", "items": [scored[0]], "best_score": s1, "confidence": s1}
     if s1 >= t_match:
-        return {
-            "verdict": "ambiguous",
-            "items": list(scored[:top_k]),
-            "best_score": s1,
-            "confidence": s1,
-        }
+        items = list(scored[:top_k])
+        # D35 (идея пользователя): большой отрыв топ-1 → остальные не показываем —
+        # хвост здесь шум, а не конкурирующие варианты. Порог variant_gap
+        # (0 или отсутствие ключа = показывать все top_k, как раньше).
+        # Замер на живом eval: настоящие близнецы-расцветки имеют отрыв ≤0.023,
+        # шумные хвосты — ≥0.122; порог 0.05 разделяет и метрики не меняет.
+        variant_gap = float(cfg.get("variant_gap", 0) or 0)
+        if variant_gap > 0 and (s1 - s2) >= variant_gap:
+            items = [scored[0]]
+            return {"verdict": "ambiguous", "items": items,
+                    "best_score": s1, "confidence": s1, "single": True}
+        return {"verdict": "ambiguous", "items": items,
+                "best_score": s1, "confidence": s1}
     return {"verdict": "not_found", "items": [], "best_score": s1, "confidence": s1}
