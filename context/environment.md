@@ -36,5 +36,11 @@
   - Старый `basket-range.json` (`static-basket-01.wbbasket.ru/vol0/data/...`) — **404, мёртв**; маппинг vol→basket не нужен при follow-redirects.
 - Реальные nmID ASDAMA для тестов: 1215798991, 2273134916, 1177174245, 971962951, 1241382877, 2226335350, 431769723.
 
+## Кэши весов моделей (D48, 2026-12-18)
+- Все веса — внутри репо в `work/models/` (вне git): `huggingface/hub` + `huggingface/xet` (1.2 ГБ, перенесены из `~/.cache/huggingface`; Marqo-B, DINOv2 vits14/base, SigLIP), `u2net/` (rembg — скачается при первом включении удаления фона), `open_clip/` (не-HF веса по тегу, напр. ViT-B-32).
+- Пути задаёт `app/model_cache.py` (env: `HF_HUB_CACHE`, `HF_XET_CACHE`, `U2NET_HOME` через `setdefault`; open_clip — `cache_dir`-параметр); пользовательские env не переопределяются.
+- В `~/.cache` из проектного осталось только: `uv` (общий кэш пакетов uv, используется и другими проектами — не переносили). Служебный `.agent_harnesses.json` в `~/.cache/huggingface` — ZCode, не наш.
+- Нюанс: `HF_HUB_OFFLINE=1` с этим кэшем не работает (hf_hub 2.8.0 требует etag HEAD-сверку) — приложению не нужно.
+
 ## Проверка «чистой машины»
 - README прогонять на свежем venv перед сдачей (правило в `../AGENTS.md`, раздел «Качество»).

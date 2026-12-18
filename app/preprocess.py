@@ -10,6 +10,8 @@ import io
 import numpy as np
 from PIL import Image, ImageOps
 
+from . import model_cache  # noqa: F401 — U2NET_HOME до ленивого импорта rembg
+
 # rembg импортируется лениво — тяжёлая зависимость, нужна только при включённом флаге
 _rembg_session = {}
 

@@ -8,6 +8,8 @@ import hashlib
 
 import numpy as np
 
+from .model_cache import OPEN_CLIP_CACHE  # noqa: F401 — env-кэши до ленивых импортов
+
 # имя в config.yaml → репозиторий/идентификатор модели (финальный выбор — после eval, день 2)
 MODEL_REPOS = {
     "marqo-ecommerce-embeddings-B": "hf-hub:Marqo/marqo-ecommerce-embeddings-B",
@@ -60,7 +62,9 @@ class OpenClipEmbedder(Embedder):
 
         self._torch = torch
         self.name = repo
-        self.model, _, preprocess = open_clip.create_model_and_transforms(repo, device=device)
+        self.model, _, preprocess = open_clip.create_model_and_transforms(
+            repo, device=device, cache_dir=OPEN_CLIP_CACHE
+        )
         self.model.eval()
         mean = std = None
         for t in getattr(preprocess, "transforms", []):

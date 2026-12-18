@@ -1,51 +1,32 @@
-# Конфигурация прототипа ASDAMA-search.
-# Изменение порогов decision применяется на лету (без переиндексации);
-# изменение preprocess требует переиндексации (индекс помечается устаревшим) — D3.
-
 server:
-  port: 8765            # порт приёма расширения и веба; переменная PORT переопределяет
-  host: "127.0.0.1"
-
+  port: 8765
+  host: 127.0.0.1
 collect:
-  images_per_product: 6 # потолок фото на карточку (дальше обычно таблицы размеров)
-  probe_max: 8          # до какого i пробовать, если в JSON каталога нет поля pics
-  workers: 8            # параллельные скачивания
-
-# Логика трёх исходов (D3): exact / ambiguous / not_found
+  images_per_product: 6
+  probe_max: 8
+  workers: 8
 decision:
-  t_exact: 0.80   # score ≥ t_exact → кандидат в «точное совпадение» (пороги по сетке на живых фото, D30)
-  t_match: 0.70   # score ≥ t_match → «несколько вариантов» (до top_k карточек)
-  margin: 0.02    # отрыв от второго места для «точного совпадения»
+  t_exact: 0.8
+  t_match: 0.65
+  margin: 0.02
   top_k: 3
-  variant_gap: 0.05  # D35 (идея пользователя): отрыв топ-1, при котором в «несколько
-                     # вариантов» остаётся только лидер — хвост не конкурирующие
-                     # варианты, а шум; 0 = показывать все top_k как раньше
-  suspicious_guard: true   # «подозрительные» фото (D16) не дают exact ниже suspicious_floor
+  variant_gap: 0.05
+  suspicious_guard: true
   suspicious_floor: 0.96
-
-# Единый конвейер предобработки (D13) — одинаковый для базы и запроса
 preprocess:
   input_size: 224
-  rembg: true      # включено по результатам eval на живых фото (D30): фон отзывов съедал сходство
+  rembg: true
   rembg_model: u2net
-
-# Модель-эмбеддер (D2/D18), подключаемая; финальный выбор — после eval (день 2)
 index:
-  aggregation: max          # max | prototype (D31: прототип проверен — max держит top-3)
-
+  aggregation: max
 model:
   name: marqo-ecommerce-embeddings-B
-
-# LLM-арбитр (D37, идея пользователя): внешний vision-LLM точно определяет товар
-# среди кандидатов эмбеддинг-поиска, когда пороги дают «несколько вариантов».
-# Замер на живом eval: strict 13% → 40%, top-3 без изменений (work/llm_experiment.py).
-# Ядро остаётся офлайн: без ключа (env или api_key_file) поиск работает как раньше.
-# Ключи — только через окружение/файл вне git, не в этом файле.
 llm:
   enabled: true
-  api_url: "https://openrouter.ai/api/v1/chat/completions"
-  model: "nvidia/nemotron-3.5-super-vl:free"   # любые OpenAI-совместимые vision-модели
-  api_key_env: "ASDAMA_LLM_API_KEY"            # переменная окружения (приоритет)
-  api_key_file: "work/openrouter.key"          # файл вне git (запасной вариант)
-  min_confidence: 60   # ниже — откат к эмбеддинг-вердикту
+  api_url: https://api.z.ai/api/anthropic/v1/messages
+  model: glm-5.3-flash
+  api_key_env: ASDAMA_LLM_API_KEY
+  api_key_file: work/openrouter.key
+  min_confidence: 80
   timeout_s: 60
+  thinking: 'off'
