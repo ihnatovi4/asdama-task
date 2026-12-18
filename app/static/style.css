@@ -63,7 +63,18 @@ main { max-width: 960px; margin: 24px auto; padding: 0 20px; display: grid; gap:
 
 .stages { font-size: 13px; color: var(--muted); background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 10px 16px; }
 .verdict { font-size: 17px; font-weight: 700; padding: 14px 16px; border-radius: 12px; }
-.verdict .conf { font-weight: 400; font-size: 14px; color: inherit; opacity: .85; }
+.verdict-main { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.conf-pill { font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px; background: rgba(255, 255, 255, .65); }
+.verdict-llm {
+  margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(0, 0, 0, .1);
+  font-size: 13px; font-weight: 400; line-height: 1.45;
+}
+.verdict-llm b { font-weight: 600; }
+.llm-tag {
+  display: inline-block; margin-right: 8px; padding: 2px 8px; border-radius: 999px;
+  background: rgba(255, 255, 255, .65); font-size: 11px; font-weight: 600; letter-spacing: .3px;
+}
+.llm-reason { margin-top: 4px; opacity: .85; }
 .verdict.exact { background: #e8f5e9; color: var(--ok); border: 1px solid #a5d6a7; }
 .verdict.ambiguous { background: #fff7ed; color: var(--warn); border: 1px solid #fcd34d; }
 .verdict.not_found { background: #fef2f2; color: var(--err); border: 1px solid #fecaca; }

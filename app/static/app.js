@@ -87,15 +87,18 @@ function renderVerdict(res) {
   const conf = res.verdict === 'not_found'
     ? 'лучшее сходство ' + fmtPct(res.best_score) + ' — ниже порога'
     : 'уверенность ' + fmtPct(res.best_score);
-  let llmLine = '';
+  let llmRow = '';
   if (res.llm) {
     const what = res.llm.applied === 'candidate' ? 'подтверждено' :
       (res.llm.applied === 'none' ? 'совпадений не найдено' : 'не уверена — оставлен результат порогов');
-    llmLine = '<div class="meta">визуальная проверка LLM (' + escapeHtml(res.llm.model) +
-      '): ' + what + ' · уверенность ' + res.llm.confidence + '%' +
-      (res.llm.reason ? ' — ' + escapeHtml(res.llm.reason) : '') + '</div>';
+    llmRow = '<div class="verdict-llm">' +
+      '<span class="llm-tag">проверка LLM</span><b>' + escapeHtml(res.llm.model) + '</b>' +
+      ' — ' + what + ', уверенность ' + res.llm.confidence + '%' +
+      (res.llm.reason ? '<div class="llm-reason">«' + escapeHtml(res.llm.reason) + '»</div>' : '') +
+      '</div>';
   }
-  el.innerHTML = VERDICTS[res.verdict] + ' <span class="conf">(' + conf + ')</span>' + llmLine;
+  el.innerHTML = '<div class="verdict-main">' + VERDICTS[res.verdict] +
+    '<span class="conf-pill">' + conf + '</span></div>' + llmRow;
 }
 
 function resultCard(it) {
