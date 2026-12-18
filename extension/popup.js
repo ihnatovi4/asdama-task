@@ -91,12 +91,12 @@ document.getElementById('clearBtn').addEventListener('click', async () => {
   refresh();
 });
 
-/* ---- eval-набор (D39): фото из отзывов, отправка манифеста на /ingest-eval ---- */
+/* ---- фото для проверки поиска (D40): фото из отзывов, отправка на /ingest-eval ---- */
 
 document.getElementById('evalPostBtn').addEventListener('click', async () => {
   const btn = document.getElementById('evalPostBtn');
   btn.disabled = true;
-  setStatus('отправка eval-набора…');
+  setStatus('отправка фото…');
   await chrome.runtime.sendMessage({
     type: 'wb-set-config',
     ingest: document.getElementById('ingest').value, // адрес тот же, путь подставит background
@@ -120,13 +120,13 @@ document.getElementById('evalFileBtn').addEventListener('click', async () => {
   const url = URL.createObjectURL(blob);
   const stamp = new Date().toISOString().replace(/[:T]/g, '-').slice(0, 19);
   chrome.downloads.download({ url, filename: `wb-asdama-eval-manifest-${stamp}.json`, saveAs: true }, () => {
-    setStatus('манифест сохраняется — скачайте его: python -m app ingest-eval <файл>', 'ok');
+    setStatus('файл сохраняется — затем в папке проекта: python -m app ingest-eval <файл>', 'ok');
   });
 });
 
 document.getElementById('evalClearBtn').addEventListener('click', async () => {
   await chrome.runtime.sendMessage({ type: 'wb-eval-clear' });
-  setStatus('eval-набор очищен', 'ok');
+  setStatus('собранные фото очищены', 'ok');
   refresh();
 });
 

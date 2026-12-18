@@ -31,7 +31,7 @@ function badgeFlash(text, color, ms) {
 // Пункт контекстного меню — единственный новый канал сбора (D40).
 chrome.runtime.onInstalled.addListener(() => {
   chrome.contextMenus.create(
-    { id: EVAL_MENU_ID, title: 'Добавить фото в eval-набор', contexts: ['image'] },
+    { id: EVAL_MENU_ID, title: 'Добавить фото для проверки поиска', contexts: ['image'] },
     () => void chrome.runtime.lastError, // «duplicate id» при перезагрузке — не ошибка
   );
 });
@@ -215,7 +215,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           const st = await chrome.storage.local.get('evalItems');
           const list = st.evalItems || [];
           if (!list.length) {
-            sendResponse({ ok: false, error: 'eval-набор пуст' });
+            sendResponse({ ok: false, error: 'фото ещё не собраны' });
             break;
           }
           sendResponse({ ok: true, export: WBCollect.buildEvalExport(list, { source: 'extension' }) });
@@ -225,7 +225,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           const st = await chrome.storage.local.get(['evalItems', 'ingest']);
           const list = st.evalItems || [];
           if (!list.length) {
-            sendResponse({ ok: false, error: 'eval-набор пуст — правый клик на фото отзыва' });
+            sendResponse({ ok: false, error: 'фото ещё не собраны — правый клик на фото отзыва' });
             break;
           }
           // тот же адрес приёма, что у каталога: .../ingest → .../ingest-eval
