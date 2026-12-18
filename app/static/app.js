@@ -53,9 +53,8 @@ async function loadStats() {
       el.innerHTML = 'индекс не построен — вкладка «База данных»';
       return;
     }
-    const model = String(s.model || '').replace('hf-hub:Marqo/', 'Marqo/');
     el.innerHTML = 'в индексе: <b>' + s.num_products + '</b> товаров · <b>' + s.num_photos +
-      '</b> фото · модель <b>' + escapeHtml(model) + '</b>' +
+      '</b> фото · база <b>' + escapeHtml(fmtDate(s.base_built)) + '</b>' +
       (s.stale ? ' · <span class="stale-mark">индекс устарел</span>' : '') +
       '<br>сборка индекса: ' + escapeHtml(fmtDate(s.builtAt));
   } catch (e) {

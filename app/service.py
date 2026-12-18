@@ -128,6 +128,7 @@ class SearchService:
             "num_photos": self.meta.get("num_photos"),
             "dim": self.meta.get("dim"),
             "catalog_products": len(self.catalog["products"]) if self.catalog else None,
+            "base_built": self.catalog.get("builtAt") if self.catalog else None,
             "decision": self.cfg.get("decision"),
             "pipeline": self.cfg.get("preprocess"),
         }
