@@ -118,10 +118,14 @@ test('installCaptureHook: отказ вне браузерной среды', ()
 
 /* ---- eval-набор (D40): артикул из URL, превью→полная, манифест ---- */
 
-test('nmFromPageUrl: карточка /catalog/<id>/detail.aspx и /product/<id>', () => {
+test('nmFromPageUrl: карточка, страница отзывов, /product; теги и поиск — нет', () => {
   assert.equal(WBCollect.nmFromPageUrl('https://www.wildberries.ru/catalog/1241395435/detail.aspx?size=1'), 1241395435);
+  // страница отзывов: /catalog/<id>/feedbacks (баг-репорт пользователя 2026-12-18)
+  assert.equal(WBCollect.nmFromPageUrl('https://www.wildberries.ru/catalog/1241395435/feedbacks?imtId=2705894046&size=1825970818'), 1241395435);
   assert.equal(WBCollect.nmFromPageUrl('https://www.wildberries.ru/product/1241395435'), 1241395435);
+  // сегмент тега не числовой; поиск — короткий id «0»
   assert.equal(WBCollect.nmFromPageUrl('https://www.wildberries.ru/catalog/zdorove/v2/tags/asdama'), null);
+  assert.equal(WBCollect.nmFromPageUrl('https://www.wildberries.ru/catalog/0/search.aspx?search=x'), null);
   assert.equal(WBCollect.nmFromPageUrl('https://www.wildberries.ru/'), null);
   assert.equal(WBCollect.nmFromPageUrl(null), null);
 });

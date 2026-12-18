@@ -114,9 +114,12 @@
   // D40: пункт контекстного меню на фото; доставка — манифест URL, скачивает
   // наше приложение (/ingest-eval или CLI ingest-eval). Фото в base не попадают.
 
-  // nmID из URL карточки: /catalog/<id>/detail.aspx (классика) или /product/<id>.
+  // nmID из URL карточки: /catalog/<id>/detail.aspx (карточка),
+  // /catalog/<id>/feedbacks (страница отзывов — факт 2026-12-18) или /product/<id>.
+  // Берём число сразу после /catalog/ — сегменты тегов (/catalog/zdorove/…)
+  // и поиск (/catalog/0/search.aspx) не числовые/короткие и не совпадут.
   function nmFromPageUrl(url) {
-    const m = String(url || '').match(/\/catalog\/(\d{6,})\/detail\.aspx|\/product\/(\d{6,})/);
+    const m = String(url || '').match(/\/catalog\/(\d{6,})(?:\/|$)|\/product\/(\d{6,})/);
     if (!m) return null;
     return Number(m[1] || m[2]);
   }

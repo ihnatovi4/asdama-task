@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "WB ASDAMA collector",
   "description": "Пассивный перехват XHR-JSON каталога Wildberries для сборки тестовой базы ASDAMA. Своих запросов к WB не делает.",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "permissions": [
     "storage",
     "downloads",
