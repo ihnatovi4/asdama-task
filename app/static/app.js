@@ -103,13 +103,18 @@ function appendStage(el, chip) {
   updateStageTimes(el);
 }
 
+function fmtSec(ms) {
+  // секунды с точностью до сотых, без незначащих нулей: 0.74 с, 2.7 с, 0 с
+  return parseFloat((Math.round(ms) / 1000).toFixed(2)) + ' с';
+}
+
 function updateStageTimes(el) {
   // длительность этапа = накопленное время этапа минус предыдущее; в конце — «итого»
   const chips = el.querySelectorAll('.stage-chip:not(.stage-total)');
   let prev = 0;
   chips.forEach((chip) => {
     const ms = parseFloat(chip.dataset.ms);
-    chip.querySelector('b').textContent = (Math.max(0, ms - prev) / 1000).toFixed(2) + ' с';
+    chip.querySelector('b').textContent = fmtSec(Math.max(0, ms - prev));
     prev = ms;
   });
   if (!chips.length) return;
@@ -124,7 +129,7 @@ function updateStageTimes(el) {
     total.innerHTML = '<span class="stage-name">итого</span><b></b>';
     el.appendChild(total);
   }
-  total.querySelector('b').textContent = (prev / 1000).toFixed(2) + ' с';
+  total.querySelector('b').textContent = fmtSec(prev);
 }
 
 function renderStage(ev) {
