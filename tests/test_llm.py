@@ -105,3 +105,43 @@ def test_real_arbiter_success(monkeypatch, tmp_path):
     monkeypatch.setattr(httpx, "post", lambda *args, **kwargs: R())
     res = a.arbitrate([_png()], [{"product_id": 7, "path": str(cand_file)}])
     assert res["answer"] == 1 and res["applied"] == "candidate" and res["confidence"] == 97
+
+
+def test_arbiter_ping_real_call(monkeypatch):
+    import httpx
+    monkeypatch.setenv("ASDAMA_LLM_API_KEY", "sk-test")
+    a = LlmArbiter({"enabled": True, "model": "m", "timeout_s": 5})
+
+    class R:
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {"choices": [{"message": {"content": "ok"}}]}
+
+    monkeypatch.setattr(httpx, "post", lambda *args, **kwargs: R())
+    res = a.ping()
+    assert res["ok"] and res["model"] == "m" and res["latency_ms"] >= 0
+
+
+def test_arbiter_ping_provider_error(monkeypatch):
+    import httpx
+    monkeypatch.setenv("ASDAMA_LLM_API_KEY", "sk-test")
+    a = LlmArbiter({"enabled": True, "model": "m"})
+
+    class R:
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {"error": {"message": "rate limited"}}
+
+    monkeypatch.setattr(httpx, "post", lambda *args, **kwargs: R())
+    res = a.ping()
+    assert not res["ok"] and "rate limited" in res["error"]
+
+
+def test_arbiter_ping_unavailable():
+    a = LlmArbiter({"enabled": False})
+    res = a.ping()
+    assert not res["ok"] and "ключ" in res["error"]

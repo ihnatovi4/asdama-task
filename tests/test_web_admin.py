@@ -283,3 +283,46 @@ def test_llm_key_masked_and_saved_via_api(tmp_path, monkeypatch):
     r2 = client.post("/api/config", json={"llm": {"api_key": cfg["api_key_masked"]}})
     assert r2.json()["changed"] == []
     assert keyfile.read_text(encoding="utf-8").strip() == "sk-or-v1-abcdef123456"
+
+
+def test_llm_check_endpoint(tmp_path, monkeypatch):
+    """«Проверить»: эндпоинт дергает ping текущей конфигурации."""
+    from app.llm import LlmArbiter
+    client, svc, photos, _ = build_client(tmp_path)
+    monkeypatch.setattr(LlmArbiter, "ping", lambda self: {"ok": True, "model": "m", "latency_ms": 42})
+    r = client.post("/api/llm/check")
+    assert r.json()["ok"] and r.json()["latency_ms"] == 42
+
+
+def test_fetch_image_url(tmp_path, monkeypatch):
+    """Поиск по ссылке (D39): сервер скачивает изображение (CDN без CORS),
+    приватные адреса и не-изображения отклоняются."""
+    client, svc, photos, _ = build_client(tmp_path)
+    import httpx
+
+    webp = b"RIFF" + b"\x00\x00\x00\x00" + b"WEBP" + b"0" * 100
+
+    class R:
+        content = webp
+        headers = {"content-type": ""}  # CDN без content-type — по сигнатуре
+
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {}
+
+    monkeypatch.setattr(httpx, "get", lambda *a, **k: R())
+    r = client.post("/api/fetch-image", json={"url": "https://x.wbbasket.ru/vol1/part1/1/images/big/1.webp"})
+    j = r.json()
+    assert j["ok"] and j["filename"].startswith("url-") and j["filename"].endswith(".webp")  # сигнатура определила webp
+    assert j["data_uri"].startswith("data:image/webp;base64,")
+
+    for bad in ("http://127.0.0.1:8000/secret", "http://192.168.1.1/x", "ftp://x/y", "notaurl"):
+        assert client.post("/api/fetch-image", json={"url": bad}).status_code == 400, bad
+
+    class RHtml(R):
+        headers = {"content-type": "text/html"}
+
+    monkeypatch.setattr(httpx, "get", lambda *a, **k: RHtml())
+    assert client.post("/api/fetch-image", json={"url": "https://x.example/page"}).status_code == 400
