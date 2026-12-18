@@ -232,38 +232,77 @@
       <div class="card cmdref">
         <div class="cmd">
           <code class="cmd-line">python -m app build-db <span class="arg">[дампы…]</span></code>
-          <div class="cmd-desc">Нормализация дампов расширения → catalog.json и скачивание фото карточек с CDN.
-            Затем нужна переиндексация (вкладка «База данных» делает это сама).</div>
-          <div class="cmd-flags">--out · --photos-dir · --images-per-product · --probe-max · --workers</div>
+          <div class="cmd-desc">Сборка базы из дампов расширения/сниппета. Принимает JSON-файлы (без аргументов — все
+            из <code>data/raw/</code>), нормализует их в <code>data/catalog.json</code> (артикул, точное название,
+            бренд, ссылка WB) и скачивает фото карточек с открытого CDN Wildberries: адрес каждого фото строится
+            из артикула, фальшивые картинки-заглушки отфильтровываются по габаритам.</div>
+          <div class="cmd-ex">python -m app build-db data/raw/dump.json</div>
+          <div class="flag"><code>--out</code><span>куда записать каталог (по умолчанию data/catalog.json)</span></div>
+          <div class="flag"><code>--photos-dir</code><span>куда складывать фото (data/photos)</span></div>
+          <div class="flag"><code>--images-per-product</code><span>сколько фото брать с карточки (из config.yaml, сейчас 6) — разные ракурсы повышают точность</span></div>
+          <div class="flag"><code>--probe-max</code><span>до какого номера фото пробовать, если в дампе не указано их количество (8)</span></div>
+          <div class="flag"><code>--workers</code><span>параллельных скачиваний (8)</span></div>
+          <div class="cmd-note">После сборки нужна переиндексация — <code>python -m app index</code> (веб-кнопка делает это сама).</div>
         </div>
+
         <div class="cmd">
           <code class="cmd-line">python -m app index</code>
-          <div class="cmd-desc">Построить или обновить индекс по data/catalog.json — инкрементально:
-            эмбеддинги считаются только для новых фото, прогресс с ETA, отчёт фильтра мусора в конце.</div>
-          <div class="cmd-flags">--data-dir · --stub (заглушка вместо нейросети, для проверок)</div>
+          <div class="cmd-desc">Построение/обновление индекса: предобработка всех фото каталога → эмбеддинги →
+            <code>data/index/</code>. Инкрементально: кэш эмбеддингов по хэшу фото+модели+конвейера, пересчитываются
+            только новые фото. В конце — отчёт фильтра мусора: сколько шаблонов-инфографик исключено и сколько фото
+            помечены «подозрительными».</div>
+          <div class="cmd-ex">python -m app index</div>
+          <div class="flag"><code>--data-dir</code><span>работать с другим каталогом данных (по умолчанию data/)</span></div>
+          <div class="flag"><code>--stub</code><span>детерминированная заглушка вместо нейросети — быстрые проверки без torch</span></div>
+          <div class="cmd-note">При изменении модели или предобработки индекс помечается устаревшим — пересоберите.</div>
         </div>
+
         <div class="cmd">
           <code class="cmd-line">python -m app search <span class="arg">фото.jpg [ещё.jpg…]</span></code>
-          <div class="cmd-desc">Поиск по фото: стадии конвейера, вердикт, карточки с уверенностью.
-            До 4 фото одного объекта — улики объединяются (скор = максимум по всем парам).</div>
-          <div class="cmd-flags">--data-dir · --stub (должен совпадать с тем, чем строился индекс)</div>
+          <div class="cmd-desc">Поиск игрушки по фото. Показывает стадии конвейера с таймингами, вердикт
+            (точное совпадение / несколько вариантов / не найдено) и карточки: название из каталога, артикул,
+            сходство в %, какое фото карточки совпало, ссылка на WB. До 4 фото одного объекта — улики
+            объединяются (скор товара = максимум по всем парам «фото запроса × фото карточки»).</div>
+          <div class="cmd-ex">python -m app search eval/photos/1234567890-1.webp</div>
+          <div class="cmd-ex">python -m app search ракурс1.jpg ракурс2.jpg ракурс3.jpg</div>
+          <div class="flag"><code>--data-dir</code><span>другой каталог данных</span></div>
+          <div class="flag"><code>--stub</code><span>заглушка — должна совпадать с тем, чем строился индекс</span></div>
         </div>
+
         <div class="cmd">
           <code class="cmd-line">python -m app serve</code>
-          <div class="cmd-desc">Веб-интерфейс этого сайта. При старте печатает адрес и URL приёма расширения (/ingest).</div>
-          <div class="cmd-flags">--stub</div>
+          <div class="cmd-desc">Веб-интерфейс (эта страница). При старте печатает адрес сайта и URL приёма
+            для расширения (/ingest). Модель и индекс загружаются при старте — первый поиск быстрый.
+            Порт берётся из config.yaml (server.port) или переменной окружения PORT.</div>
+          <div class="cmd-ex">python -m app serve</div>
+          <div class="flag"><code>--stub</code><span>запуск на заглушке (мини-база из examples/mini)</span></div>
         </div>
+
         <div class="cmd">
           <code class="cmd-line">python -m app evaluate</code>
-          <div class="cmd-desc">Качество поиска на живых фото из eval/photos (артикул в имени файла = правильный ответ):
-            strict- и top-3-точность, подбор порогов по сетке.</div>
-          <div class="cmd-flags">--eval-dir · --data-dir · --no-grid · --out отчёт.json</div>
+          <div class="cmd-desc">Оценка качества на живых фото из отзывов: файлы в <code>eval/photos/</code>
+            именуются <code>&lt;артикул&gt;-&lt;N&gt;.jpg</code> — артикул в имени считается правильным ответом
+            (фото, которых нет в каталоге, должны дать честное «не найдено»). Выводит strict-точность
+            (точное совпадение + честное «не найдено»), top-3 и разбор проблемных кейсов; перебирает сетку
+            порогов и показывает лучшую комбинацию.</div>
+          <div class="cmd-ex">python -m app evaluate --out eval/report.json</div>
+          <div class="flag"><code>--eval-dir</code><span>каталог с живыми фото (eval/photos)</span></div>
+          <div class="flag"><code>--data-dir</code><span>другой каталог данных</span></div>
+          <div class="flag"><code>--no-grid</code><span>без перебора порогов — только текущие</span></div>
+          <div class="flag"><code>--out</code><span>сохранить JSON-отчёт в файл</span></div>
         </div>
+
         <div class="cmd">
-          <code class="cmd-line">python -m app llm status | set | set-key</code>
-          <div class="cmd-desc">Настройка LLM-арбитра из терминала: статус с маской ключа, параметры
-            (пишут секцию llm в config.yaml), ключ (скрытым вводом в llm.key, вне git).</div>
-          <div class="cmd-flags">set: --model · --api-url · --min-confidence · --timeout · --key-file · --enable/--disable</div>
+          <code class="cmd-line">python -m app llm <span class="arg">status | set | set-key</span></code>
+          <div class="cmd-desc">Настройка LLM-арбитра из терминала — то же, что карточка «LLM-арбитр»
+            во вкладке «Настройки».</div>
+          <div class="cmd-ex">python -m app llm status</div>
+          <div class="cmd-ex">python -m app llm set --model "nvidia/nemotron-3.5-super-vl:free" --min-confidence 70</div>
+          <div class="cmd-ex">python -m app llm set-key <span class="arg">(ключ вводится скрыто)</span></div>
+          <div class="flag"><code>status</code><span>показать параметры, маску ключа и готовность арбитра</span></div>
+          <div class="flag"><code>set</code><span>изменить секцию llm в config.yaml: --model · --api-url · --min-confidence · --timeout · --key-file · --enable/--disable</span></div>
+          <div class="flag"><code>set-key</code><span>сохранить ключ в llm.key в корне репо (в git не попадает); без --key — скрытый ввод</span></div>
+          <div class="cmd-note">Ключ приоритетнее ищется так: переменная окружения → llm.key → llm.api_key_file из конфига.</div>
         </div>
       </div>
     </section>
