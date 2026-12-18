@@ -85,6 +85,26 @@ def test_config_apply_and_save(tmp_path):
     assert client.post("/api/config", json={"decision": {"top_k": 10}}).json()["changed"] == ["decision.top_k"]  # обрезано до 3
 
 
+def test_llm_thinking_applied_and_saved(tmp_path):
+    """D45: «Рассуждения» применяются сразу и попадают в config.yaml
+    (регрессия: поле из блока LLM молча отбрасывалось и не сохранялось)."""
+    cfg_file = tmp_path / "config.saved.yaml"
+    client, svc, photos, cfg_path = build_client(tmp_path, config_path=str(cfg_file))
+
+    r = client.post("/api/config", json={"llm": {"thinking": "off"}})
+    assert r.status_code == 200
+    assert "llm.thinking" in r.json()["changed"]
+    assert svc.cfg["llm"]["thinking"] == "off"
+
+    client.post("/api/config/save")
+    import yaml
+    data = yaml.safe_load(cfg_file.read_text(encoding="utf-8"))
+    assert data["llm"]["thinking"] == "off"
+
+    # недопустимый уровень → 400
+    assert client.post("/api/config", json={"llm": {"thinking": "max"}}).status_code == 400
+
+
 def test_index_job_status_and_report(tmp_path):
     client, svc, photos, _ = build_client(tmp_path)
     r = client.post("/api/index/start")

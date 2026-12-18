@@ -243,6 +243,12 @@ def create_app(cfg=None, service=None, config_path=None, base_cmd=None):
             if key in llm:
                 svc.cfg.setdefault("llm", {})[key] = str(llm[key])
                 changed.append("llm.%s" % key)
+        if "thinking" in llm:  # уровень рассуждений (D45) — раньше не сохранялся
+            val = str(llm["thinking"] or "default")
+            if val not in ("default", "low", "off"):
+                raise HTTPException(400, "thinking: допустимо default, low, off")
+            svc.cfg.setdefault("llm", {})["thinking"] = val
+            changed.append("llm.thinking")
         for key in ("min_confidence", "timeout_s"):
             if key in llm:
                 try:
