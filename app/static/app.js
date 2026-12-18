@@ -100,10 +100,13 @@ function renderVerdict(res) {
   }
   let llmRow = '';
   if (res.llm) {
-    const what = res.llm.applied === 'candidate' ? 'подтверждено' :
-      (res.llm.applied === 'none' ? 'совпадений не найдено' : 'не уверена — оставлен результат порогов');
+    // «подтверждено» не пишем — это и так видно по вердикту «Точное совпадение»;
+    // оставляем только случаи, где статус что-то добавляет
+    const what = res.llm.applied === 'none' ? '— совпадений не найдено' :
+      (res.llm.applied === 'low_confidence' ? '— не уверена, оставлен результат порогов' : '');
     llmRow = '<div class="verdict-llm">' +
-      '<span class="llm-tag">проверка LLM</span><b>' + escapeHtml(res.llm.model) + '</b> — ' + what +
+      '<span class="llm-tag">проверка LLM</span><b>' + escapeHtml(res.llm.model) + '</b>' +
+      (what ? ' ' + what : '') +
       (res.llm.reason ? '<div class="llm-reason">«' + escapeHtml(res.llm.reason) + '»</div>' : '') +
       '</div>';
   }
