@@ -173,3 +173,15 @@ footer { text-align: center; color: var(--muted); font-size: 12px; padding: 20px
 .ingest-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 6px 0; font-size: 13px; color: var(--muted); }
 .ingest-row code { background: var(--accent-soft); color: var(--text); padding: 6px 10px; border-radius: 6px; font-size: 13px; font-family: ui-monospace, monospace; }
 button.mini { padding: 5px 12px; border: 1px solid var(--accent); border-radius: 6px; background: #fff; color: var(--accent); font-weight: 600; font-size: 12px; cursor: pointer; }
+
+/* справка CLI */
+.cmdref .cmd { padding: 12px 0; border-bottom: 1px solid var(--border); }
+.cmdref .cmd:last-child { border-bottom: none; }
+.cmdref .cmd-line {
+  display: inline-block; font: 600 13px ui-monospace, monospace; color: var(--text);
+  background: var(--accent-soft); padding: 5px 10px; border-radius: 6px;
+}
+.cmdref .arg { color: var(--muted); font-weight: 400; }
+.cmdref .cmd-desc { font-size: 13px; color: var(--text); margin: 7px 0 4px; line-height: 1.45; }
+.cmdref .cmd-flags { font: 11px ui-monospace, monospace; color: var(--muted); word-break: break-all; }
+main code { font-family: ui-monospace, monospace; font-size: 12px; background: var(--accent-soft); padding: 1px 5px; border-radius: 4px; }

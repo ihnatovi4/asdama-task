@@ -21,6 +21,7 @@
       <button class="tab" data-tab="products">Товары</button>
       <button class="tab" data-tab="db">База данных</button>
       <button class="tab" data-tab="settings">Настройки</button>
+      <button class="tab" data-tab="cli">Справка CLI</button>
     </div>
   </nav>
 
@@ -217,6 +218,53 @@
         </div>
         <div id="prepWarn" class="warn-msg" hidden>Параметры предобработки изменились — индекс устарел, нужна переиндексация (вкладка «База данных»).</div>
         <div id="prepStatus" class="meta"></div>
+      </div>
+    </section>
+    <!-- ================= вкладка «Справка CLI» ================= -->
+    <section id="tab-cli" class="tab-page" hidden>
+      <div class="card">
+        <h2>CLI: единая точка входа</h2>
+        <p class="meta">Все операции прототипа — подкоманды <code>python -m app &lt;команда&gt;</code>.
+          Выполняются в активированном <code>.venv</code> из корня репозитория. Настройки команд
+          по умолчанию берутся из <code>config.yaml</code>, флаги переопределяют.</p>
+      </div>
+
+      <div class="card cmdref">
+        <div class="cmd">
+          <code class="cmd-line">python -m app build-db <span class="arg">[дампы…]</span></code>
+          <div class="cmd-desc">Нормализация дампов расширения → catalog.json и скачивание фото карточек с CDN.
+            Затем нужна переиндексация (вкладка «База данных» делает это сама).</div>
+          <div class="cmd-flags">--out · --photos-dir · --images-per-product · --probe-max · --workers</div>
+        </div>
+        <div class="cmd">
+          <code class="cmd-line">python -m app index</code>
+          <div class="cmd-desc">Построить или обновить индекс по data/catalog.json — инкрементально:
+            эмбеддинги считаются только для новых фото, прогресс с ETA, отчёт фильтра мусора в конце.</div>
+          <div class="cmd-flags">--data-dir · --stub (заглушка вместо нейросети, для проверок)</div>
+        </div>
+        <div class="cmd">
+          <code class="cmd-line">python -m app search <span class="arg">фото.jpg [ещё.jpg…]</span></code>
+          <div class="cmd-desc">Поиск по фото: стадии конвейера, вердикт, карточки с уверенностью.
+            До 4 фото одного объекта — улики объединяются (скор = максимум по всем парам).</div>
+          <div class="cmd-flags">--data-dir · --stub (должен совпадать с тем, чем строился индекс)</div>
+        </div>
+        <div class="cmd">
+          <code class="cmd-line">python -m app serve</code>
+          <div class="cmd-desc">Веб-интерфейс этого сайта. При старте печатает адрес и URL приёма расширения (/ingest).</div>
+          <div class="cmd-flags">--stub</div>
+        </div>
+        <div class="cmd">
+          <code class="cmd-line">python -m app evaluate</code>
+          <div class="cmd-desc">Качество поиска на живых фото из eval/photos (артикул в имени файла = правильный ответ):
+            strict- и top-3-точность, подбор порогов по сетке.</div>
+          <div class="cmd-flags">--eval-dir · --data-dir · --no-grid · --out отчёт.json</div>
+        </div>
+        <div class="cmd">
+          <code class="cmd-line">python -m app llm status | set | set-key</code>
+          <div class="cmd-desc">Настройка LLM-арбитра из терминала: статус с маской ключа, параметры
+            (пишут секцию llm в config.yaml), ключ (скрытым вводом в llm.key, вне git).</div>
+          <div class="cmd-flags">set: --model · --api-url · --min-confidence · --timeout · --key-file · --enable/--disable</div>
+        </div>
       </div>
     </section>
   </main>
