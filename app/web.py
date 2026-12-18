@@ -199,7 +199,8 @@ def create_app(cfg=None, service=None, config_path=None, base_cmd=None):
                 ctype = "image/gif"
             else:
                 raise HTTPException(400, "не похоже на изображение")
-        fname = "url-%s.jpg" % _hashlib.sha256(data).hexdigest()[:12]
+        ext = {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp", "image/gif": ".gif"}.get(ctype, ".jpg")
+        fname = "url-%s%s" % (_hashlib.sha256(data).hexdigest()[:12], ext)
         return {"ok": True, "filename": fname,
                 "data_uri": "data:%s;base64,%s" % (ctype, _b64.b64encode(data).decode("ascii"))}
 
