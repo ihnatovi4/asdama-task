@@ -255,10 +255,9 @@ class SearchService:
             key = (ranked[0]["product_id"], ranked[0]["matched_photo_i"])
             floor = float(dcfg.get("suspicious_floor", 0.96))
             if key in self.suspicious_keys and verdict["best_score"] < floor:
-                top_k = int(dcfg.get("top_k", 3))
                 verdict = {
                     "verdict": "ambiguous",
-                    "items": ranked[:top_k],
+                    "items": self._llm_candidates(ranked),
                     "best_score": verdict["best_score"],
                     "confidence": verdict["best_score"],
                     "guard_demoted": True,
@@ -274,6 +273,15 @@ class SearchService:
                 and not self._guard_blocks_llm(verdict, ranked):
             verdict = self._llm_overlay(verdict, ranked, query_bytes)
         return verdict
+
+    def _llm_candidates(self, ranked):
+        """Кандидаты на рассмотрение (guard-понижение, LLM, «Отклонены проверкой
+        LLM»): только не ниже порога вариантов t_match, до top_k — нижепороговые
+        в рассмотрение не попадают (логика пользователя 2026-12-18)."""
+        dcfg = self.cfg.get("decision", {})
+        floor = float(dcfg.get("t_match", 0.65))
+        top_k = max(1, int(dcfg.get("top_k", 3)))
+        return [r for r in ranked if float(r["score"]) >= floor][:top_k]
 
     def _guard_blocks_llm(self, verdict, ranked):
         """True — guard понизил exact из-за фото-«шаблона» (LLM запрещён).
@@ -294,7 +302,7 @@ class SearchService:
         arb = get_arbiter(self.cfg, stub=self.stub)
         if not arb.available():
             return verdict
-        cand = ranked[:max(1, int(self.cfg.get("decision", {}).get("top_k", 3)))]
+        cand = self._llm_candidates(ranked)
         payload = [{"product_id": r["product_id"], "path": os.path.join(self.data_dir, r["file"])}
                    for r in cand if r.get("file")]
         if not payload:

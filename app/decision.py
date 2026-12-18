@@ -30,7 +30,10 @@ def decide(scored, cfg):
     if s1 >= t_exact and (s1 - s2) >= margin:
         return {"verdict": "exact", "items": [scored[0]], "best_score": s1, "confidence": s1}
     if s1 >= t_match:
-        items = list(scored[:top_k])
+        # кандидаты = только варианты не ниже порога вариантов (логика пользователя
+        # 2026-12-18): нижепороговые хвосты — шум, они не попадают ни в выдачу,
+        # ни на рассмотрение LLM
+        items = [s for s in scored if float(s["score"]) >= t_match][:top_k]
         # D35 (идея пользователя): большой отрыв топ-1 → остальные не показываем —
         # хвост здесь шум, а не конкурирующие варианты. Порог variant_gap
         # (0 или отсутствие ключа = показывать все top_k, как раньше).

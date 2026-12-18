@@ -101,8 +101,19 @@ def test_variant_gap_keeps_variants_when_scores_are_close():
 
 
 def test_variant_gap_off_by_default():
-    """Без ключа (или 0) поведение прежнее — все top_k."""
+    """Без ключа (или 0) — все кандидаты, но только не ниже t_match
+    (нижепороговые исключаются ещё на этапе кандидатов)."""
     scored = [{"product_id": 1, "score": 0.729}, {"product_id": 2, "score": 0.5}]
-    assert len(decide(scored, {"t_match": 0.70, "top_k": 3})["items"]) == 2
+    assert len(decide(scored, {"t_match": 0.70, "top_k": 3})["items"]) == 1
     res = decide(scored, {"t_match": 0.70, "top_k": 3, "variant_gap": 0})
-    assert len(res["items"]) == 2
+    assert len(res["items"]) == 1
+
+
+def test_ambiguous_items_are_above_t_match():
+    """Кандидаты «нескольких вариантов» — только не ниже t_match (логика
+    пользователя 2026-12-18): нижепороговые не попадают ни в выдачу, ни к LLM."""
+    scored = [item(1, 0.78), item(2, 0.60), item(3, 0.55)]
+    res = decide(scored, {"t_exact": 0.80, "t_match": 0.65, "margin": 0.02,
+                                   "top_k": 3, "variant_gap": 0})
+    assert res["verdict"] == "ambiguous"
+    assert [it["product_id"] for it in res["items"]] == [1]

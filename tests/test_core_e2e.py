@@ -266,7 +266,8 @@ def test_llm_overlay_promotes_ambiguous_to_exact(tmp_path):
     data_dir, cfg_path, photos = setup_catalog(tmp_path)
     cfg = load_config(cfg_path)
     cfg["llm"] = {"enabled": True, "stub": True, "stub_answer": "1", "stub_confidence": 100}
-    cfg["decision"] = {**cfg["decision"], "t_exact": 0.99, "t_match": 0.05}
+    # t_match: -2 — порог не режет кандидатов: проверяем D44, а не фильтр порога
+    cfg["decision"] = {**cfg["decision"], "t_exact": 0.99, "t_match": -2}
     svc = SearchService(cfg, stub=True, data_dir=data_dir)
     svc.build_index()
     res = svc.search_bytes(make_photo((5, 6, 7)))  # чужой цвет → скоры низкие → ambiguous
@@ -281,7 +282,8 @@ def test_llm_overlay_none_gives_not_found(tmp_path):
     data_dir, cfg_path, photos = setup_catalog(tmp_path)
     cfg = load_config(cfg_path)
     cfg["llm"] = {"enabled": True, "stub": True, "stub_answer": "none", "stub_confidence": 100}
-    cfg["decision"] = {**cfg["decision"], "t_exact": 0.99, "t_match": 0.05}
+    # t_match: -2 — порог не режет кандидатов: проверяем D44, а не фильтр порога
+    cfg["decision"] = {**cfg["decision"], "t_exact": 0.99, "t_match": -2}
     svc = SearchService(cfg, stub=True, data_dir=data_dir)
     svc.build_index()
     res = svc.search_bytes(make_photo((5, 6, 7)))  # тот же ambiguous-кейс, что в promote-тесте
