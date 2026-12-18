@@ -90,9 +90,11 @@ function renderVerdict(res) {
   const el = $('verdict');
   el.hidden = false;
   el.className = 'verdict ' + res.verdict;
+  // сходство видно в карточке товара — в заголовке не дублируем; остаётся только
+  // объяснение «не найден»: почему вердикт отрицательный (лучшее сходство ниже порога)
   const conf = res.verdict === 'not_found'
-    ? 'лучшее сходство ' + fmtPct(res.best_score) + ' — ниже порога'
-    : 'сходство ' + fmtPct(res.best_score);
+    ? '<span class="conf-pill">лучшее сходство ' + fmtPct(res.best_score) + ' — ниже порога</span>'
+    : '';
   let llmRow = '';
   if (res.llm) {
     const what = res.llm.applied === 'candidate' ? 'подтверждено' :
@@ -104,8 +106,7 @@ function renderVerdict(res) {
       '</div>';
   }
   el.innerHTML = '<div class="verdict-main"><span class="verdict-icon">' + VERDICT_ICONS[res.verdict] +
-    '</span>' + VERDICTS[res.verdict] +
-    '<span class="conf-pill">' + conf + '</span></div>' + llmRow;
+    '</span>' + VERDICTS[res.verdict] + conf + '</div>' + llmRow;
 }
 
 function resultCard(it) {
