@@ -1,5 +1,6 @@
 """CLI по ТЗ — единая точка входа: python -m app index|search|serve|evaluate|build-db.
-CLI и веб показывают одну и ту же информацию (D4): стадии, вердикт, уверенность.
+CLI и веб показывают одно и то же решение (D4): вердикт, уверенность, карточки;
+тайминги стадий — только в вебе (D50: из CLI убраны по просьбе пользователя).
 """
 import argparse
 import os
@@ -60,10 +61,6 @@ def cmd_search(args, cfg):
         print("Мульти-запрос: %d фото — скор товара = max по всем парам «запрос × карточка»" % len(datas))
         res = svc.search_multi_bytes(datas)
 
-    print("Стадии: " + " → ".join("%s %sms" % (s["stage"], s["ms"]) for s in res["stages"]))
-    print("Сравнено с %d товарами (%d фото) за %sms" % (
-        res["compared"]["products"], res["compared"]["rows"], res["compared"]["ms"]))
-    print()
     print("ВЕРДИКТ: " + res["verdict_text"])
     if res["verdict"] == "not_found":
         print("Лучшее сходство: %s (ниже порога)" % _fmt_score(res["best_score"]))
