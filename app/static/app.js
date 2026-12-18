@@ -125,6 +125,41 @@ function resultCard(it) {
   return div;
 }
 
+/* поиск по ссылке: фото покупателя из отзыва WB или любого публичного URL.
+   Скачивает сервер (у CDN нет CORS), дальше — обычный конвейер doSearch. */
+$('fetchUrlBtn').addEventListener('click', async () => {
+  const raw = $('imgUrl').value.trim();
+  if (!raw) return;
+  const urls = raw.split(/[\s,;]+/).filter(Boolean).slice(0, 4);
+  const btn = $('fetchUrlBtn');
+  btn.disabled = true;
+  $('urlStatus').textContent = 'скачиваю: ' + urls.length + '…';
+  try {
+    const files = [];
+    for (const u of urls) {
+      const r = await fetch('/api/fetch-image', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: u }),
+      });
+      const j = await r.json();
+      if (!j.ok) throw new Error(j.detail || 'HTTP ' + r.status);
+      const blob = await (await fetch(j.data_uri)).blob();
+      files.push(new File([blob], j.filename, { type: blob.type }));
+    }
+    $('urlStatus').textContent = '';
+    $('imgUrl').value = '';
+    doSearch(files);
+  } catch (e) {
+    $('urlStatus').textContent = 'ошибка: ' + e.message;
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+$('imgUrl').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') $('fetchUrlBtn').click();
+});
+
 async function doSearch(files) {
   const list = Array.from(files).slice(0, 4);
   if (!list.length) return;

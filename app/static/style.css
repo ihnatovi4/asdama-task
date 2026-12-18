@@ -45,6 +45,10 @@ main { max-width: 960px; margin: 24px auto; padding: 0 20px; display: grid; gap:
 #dropzone:hover, #dropzone.drag { background: var(--accent-soft); }
 .dz-icon { font-size: 34px; }
 .dz-hint { color: var(--muted); font-size: 12px; margin-top: 6px; }
+.url-row { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+.url-row .search-input { min-width: 0; }
+.url-row button { white-space: nowrap; padding: 9px 16px; }
+#urlStatus { min-height: 16px; margin: 6px 2px 0; }
 
 .progress { display: flex; align-items: center; gap: 12px; padding: 8px 4px; }
 .progress-text { color: var(--muted); }

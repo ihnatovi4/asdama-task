@@ -154,6 +154,55 @@ def create_app(cfg=None, service=None, config_path=None, base_cmd=None):
             },
         }
 
+    @app.post("/api/fetch-image")
+    def fetch_image(body: dict):
+        """Фото по ссылке (например, фото покупателя из отзыва WB) → base64.
+        Скачивает сервер: у CDN нет CORS-заголовков, из браузера не вытащить.
+        Ограничения: http/https, не внутренние адреса, ≤10 МБ, только изображения."""
+        import base64 as _b64
+        import hashlib as _hashlib
+        import re as _re
+        from urllib.parse import urlparse as _urlparse
+        import httpx as _httpx
+
+        url = str((body or {}).get("url") or "").strip()
+        if not url:
+            raise HTTPException(400, "пустой url")
+        parsed = _urlparse(url)
+        host = (parsed.hostname or "").lower()
+        if parsed.scheme not in ("http", "https") or not host:
+            raise HTTPException(400, "поддерживаются только http/https ссылки")
+        if (host in ("localhost", "0.0.0.0") or host.endswith(".local")
+                or host.startswith(("127.", "10.", "192.168.", "169.254."))
+                or _re.match(r"^172\.(1[6-9]|2\d|3[01])\.", host)):
+            raise HTTPException(400, "внутренние адреса не скачиваются")
+        try:
+            r = _httpx.get(url, timeout=15, follow_redirects=True)
+            r.raise_for_status()
+        except Exception as e:
+            raise HTTPException(502, "не удалось скачать: %s" % str(e)[:120])
+        data = r.content
+        if len(data) > 10 * 1024 * 1024:
+            raise HTTPException(400, "фото больше 10 МБ")
+        ctype = (r.headers.get("content-type") or "").split(";")[0].strip().lower()
+        if ctype and not ctype.startswith("image/"):
+            raise HTTPException(400, "по ссылке не изображение (%s)" % ctype)
+        if not ctype:
+            # CDN не всегда отдаёт content-type — определяем по сигнатуре
+            if data[:3] == b"\xff\xd8\xff":
+                ctype = "image/jpeg"
+            elif data[:8] == b"\x89PNG\r\n\x1a\n":
+                ctype = "image/png"
+            elif data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+                ctype = "image/webp"
+            elif data[:3] == b"GIF":
+                ctype = "image/gif"
+            else:
+                raise HTTPException(400, "не похоже на изображение")
+        fname = "url-%s.jpg" % _hashlib.sha256(data).hexdigest()[:12]
+        return {"ok": True, "filename": fname,
+                "data_uri": "data:%s;base64,%s" % (ctype, _b64.b64encode(data).decode("ascii"))}
+
     @app.post("/api/llm/check")
     def llm_check():
         """Кнопка «Проверить» в настройках: короткий реальный вызов провайдера."""
