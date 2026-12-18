@@ -42,5 +42,9 @@
 - В `~/.cache` из проектного осталось только: `uv` (общий кэш пакетов uv, используется и другими проектами — не переносили). Служебный `.agent_harnesses.json` в `~/.cache/huggingface` — ZCode, не наш.
 - Нюанс: `HF_HUB_OFFLINE=1` с этим кэшем не работает (hf_hub 2.8.0 требует etag HEAD-сверку) — приложению не нужно.
 
+## Внешний репозиторий GitHub (2026-12-18)
+- Remote: `git@github.com:ihnatovi4/asdama-task.git` (private). Вся история запушена (86 коммитов, голова = актуальный `main`).
+- Пуш — через выделенный ключ `~/.ssh/github_ed25519` (`Host github.com` в `~/.ssh/config`, IdentitiesOnly). Ключ добавлен как **deploy-ключ репо asdama-task с write-доступом** (приветствие `Hi ihnatovi4/asdama-task!`) — другие репо он не пушит; личный `id_ed25519` занят deploy-ключом репо `debug`.
+
 ## Проверка «чистой машины»
 - README прогонять на свежем venv перед сдачей (правило в `../AGENTS.md`, раздел «Качество»).
