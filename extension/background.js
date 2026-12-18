@@ -96,11 +96,11 @@ async function addProducts(items) {
 }
 
 function normalizeIngest(u) {
-  // UX-фикс (D31): адрес без пути /ingest или с лишним «/» — частая ошибка
-  // при ручном вводе; приводим к каноническому виду.
-  u = String(u || '').trim().replace(/\/+$/, '');
-  if (u && !/\/ingest$/.test(u)) u += '/ingest';
-  return u;
+  // UX-фикс (D31) + самоисцеление (0.3.3): в поле можно вставить любой из двух
+  // адресов сервера (…/ingest или …/ingest-eval) — хвост сносится, хранится
+  // база + /ingest (адрес приёма каталога).
+  const base = WBCollect.normalizeBase(u);
+  return (base || '') ? base + '/ingest' : '';
 }
 
 function buildExportFrom(products, filterMode, pageUrl) {
@@ -228,9 +228,10 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
             sendResponse({ ok: false, error: 'фото ещё не собраны — правый клик на фото отзыва' });
             break;
           }
-          // тот же адрес приёма, что у каталога: .../ingest → .../ingest-eval
-          const base = String(st.ingest || '').trim().replace(/\/+$/, '').replace(/\/ingest$/, '');
-          const target = (base || 'http://127.0.0.1:8765') + '/ingest-eval';
+          // тот же адрес приёма, что у каталога: база + /ingest-eval (0.3.3:
+          // нормализация через normalizeBase — хвосты /ingest[-eval] сносятся)
+          const base = WBCollect.normalizeBase(st.ingest) || 'http://127.0.0.1:8765';
+          const target = base + '/ingest-eval';
           const body = WBCollect.buildEvalExport(list, { source: 'extension' });
           try {
             const res = await fetch(target, {

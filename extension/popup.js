@@ -106,7 +106,15 @@ document.getElementById('evalPostBtn').addEventListener('click', async () => {
   if (res && res.ok) {
     const saved = typeof res.saved === 'number' ? res.saved : '?';
     const dup = typeof res.duplicates === 'number' ? (' · дублей ' + res.duplicates) : '';
-    setStatus('сервер сохранил ' + saved + ' фото' + dup + ' → eval/photos/', 'ok');
+    const err = res.errors && res.errors.length ? (' · не скачалось: ' + res.errors.length) : '';
+    setStatus('сервер сохранил ' + saved + ' фото' + dup + err + ' → eval/photos/', 'ok');
+    // всё скачалось — список больше не нужен (фото уже в eval/photos)
+    if (!err) {
+      await chrome.runtime.sendMessage({ type: 'wb-eval-clear' });
+      setStatus('сервер сохранил ' + saved + ' фото' + dup + ' → eval/photos/. Список очищен.', 'ok');
+    }
+  } else if (res && (res.status === 405 || res.status === 404)) {
+    setStatus('сервер не знает адрес приёма фото — перезапустите приложение (python -m app serve)', 'err');
   } else {
     setStatus('ошибка: ' + ((res && (res.error || 'HTTP ' + res.status)) || 'нет ответа'), 'err');
   }

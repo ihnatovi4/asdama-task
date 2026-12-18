@@ -124,6 +124,21 @@
     return Number(m[1] || m[2]);
   }
 
+  // База адреса приёма: снести хвосты '/ingest' и '/ingest-eval' (в любом
+  // порядке и сочетании — пользователь мог вставить любой из двух адресов
+  // сервера или уже задвоенный хвост), вернуть базу без пути.
+  // Ловушка 405 (2026-12-18): в поле вставили «…/ingest-eval», нормализатор
+  // дописал «/ingest» → задвоенный путь; сносим суффиксы циклом.
+  function normalizeBase(u) {
+    u = String(u || '').trim().replace(/\/+$/, '');
+    let prev;
+    do {
+      prev = u;
+      u = u.replace(/\/(ingest-eval|ingest)$/, '').replace(/\/+$/, '');
+    } while (u !== prev);
+    return u;
+  }
+
   // Превью → полная картинка того же фото: на CDN отзывов превью — короткий
   // суффикс имени (ms.webp ≈ 5 КБ), полная — fs.webp (факт 2026-12-18: 4.9 vs
   // 46.5 КБ на одном UUID-пути). Суффикс меняем только у известной «размерной»
@@ -223,6 +238,7 @@
     installCaptureHook,
     nmFromPageUrl,
     fullSizeUrl,
+    normalizeBase,
     mergeEvalItems,
     buildEvalExport,
   };

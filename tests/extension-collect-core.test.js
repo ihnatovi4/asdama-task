@@ -172,3 +172,16 @@ test('buildEvalExport: схема манифеста и состав items', () 
   assert.equal(ex.count, 1);
   assert.deepEqual(ex.items, [{ url: 'https://a/fs.webp', nm: 123456789, ts: 42, page: 'https://wb.ru/catalog/123456789/detail.aspx' }]);
 });
+
+test('normalizeBase: сносит хвосты /ingest и /ingest-eval в любом сочетании', () => {
+  // ловушка 405 (2026-12-18): в поле вставили …/ingest-eval, дописался /ingest
+  assert.equal(WBCollect.normalizeBase('http://127.0.0.1:8765/ingest'), 'http://127.0.0.1:8765');
+  assert.equal(WBCollect.normalizeBase('http://127.0.0.1:8765/ingest-eval'), 'http://127.0.0.1:8765');
+  // уже задвоенный хвост (результат старой нормализации) — сносится целиком
+  assert.equal(WBCollect.normalizeBase('http://127.0.0.1:8765/ingest-eval/ingest'), 'http://127.0.0.1:8765');
+  assert.equal(WBCollect.normalizeBase('http://127.0.0.1:8765/ingest/ingest-eval'), 'http://127.0.0.1:8765');
+  assert.equal(WBCollect.normalizeBase('http://127.0.0.1:8765'), 'http://127.0.0.1:8765');
+  assert.equal(WBCollect.normalizeBase('http://127.0.0.1:8765/'), 'http://127.0.0.1:8765');
+  assert.equal(WBCollect.normalizeBase(''), '');
+  assert.equal(WBCollect.normalizeBase(null), '');
+});
