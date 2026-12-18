@@ -152,6 +152,19 @@ class LlmArbiter:
         Определяется по пути — настройка провайдера остаётся одним полем URL."""
         return "/anthropic" in self.api_url
 
+    def _thinking_param(self):
+        """Уровень рассуждений (D45, как в zcode): llm.thinking = default/low/off.
+        default — параметр не шлём (поведение модели как есть); low — короткий
+        бюджет; off — выключить. Замер z.ai 2026-12-18: ~10 с → 2.3 с → 1.0 с
+        (thinking-модель может немного подумать даже «выключенной» — это норма)."""
+        level = (self.cfg.get("thinking") or "default").lower()
+        if level == "off":
+            return {"type": "disabled"}
+        if level == "low":
+            budget = int(self.cfg.get("thinking_budget", 1024))
+            return {"type": "enabled", "budget_tokens": budget}
+        return None
+
     def ping(self):
         """«Проверить» в настройках: короткий реальный вызов без картинок —
         проверяет ключ, модель и сеть. Возвращает {ok, model?, latency_ms?, error?}."""
@@ -163,6 +176,9 @@ class LlmArbiter:
             # запас по токенам: thinking-модели тратят их на рассуждения до текста
             body = {"model": self.model, "max_tokens": 512,
                     "messages": [{"role": "user", "content": "ping"}]}
+            th = self._thinking_param()
+            if th:
+                body["thinking"] = th
             headers = {"x-api-key": self.api_key, "anthropic-version": "2023-06-01",
                        "Content-Type": "application/json"}
         else:
@@ -219,6 +235,9 @@ class LlmArbiter:
                 blocks.append({"type": "image", "source": {"type": "base64", "media_type": mt, "data": b64}})
             body = {"model": self.model, "max_tokens": 2000,
                     "messages": [{"role": "user", "content": blocks}]}
+            th = self._thinking_param()
+            if th:
+                body["thinking"] = th
             headers = {"x-api-key": self.api_key, "anthropic-version": "2023-06-01",
                        "Content-Type": "application/json"}
         else:

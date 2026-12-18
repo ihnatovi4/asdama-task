@@ -202,6 +202,15 @@
             <input type="number" id="cfg_llm_timeout" step="5" min="5" max="300">
             <span class="hint">сколько ждать ответ модели; при сбое поиск продолжается без LLM</span>
           </div>
+          <div class="field">
+            <label for="cfg_llm_thinking">Рассуждения</label>
+            <select id="cfg_llm_thinking">
+              <option value="default">как у модели</option>
+              <option value="low">низкий</option>
+              <option value="off">выключены</option>
+            </select>
+            <span class="hint">у thinking-моделей (GLM…) «низкий» ускоряет проверку в разы, «выключены» — ещё быстрее; работает с адресом Anthropic (z.ai)</span>
+          </div>
         </div>
         <div class="row">
           <button id="applyLlm" class="primary">Применить и сохранить</button>

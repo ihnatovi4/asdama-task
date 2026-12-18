@@ -169,6 +169,7 @@ def test_anthropic_mode_request_and_parse(monkeypatch, tmp_path):
     a = app_llm.LlmArbiter({
         "enabled": True, "model": "glm-5.3-flash",
         "api_url": "https://api.z.ai/api/anthropic/v1/messages",
+        "thinking": "low", "thinking_budget": 777,
     })
     assert a.anthropic_mode
 
@@ -196,6 +197,7 @@ def test_anthropic_mode_request_and_parse(monkeypatch, tmp_path):
     assert res and res["applied"] == "candidate" and res["answer"] == 1 and res["confidence"] == 90
     assert captured["headers"]["x-api-key"] == "zai-key"
     assert "Authorization" not in captured["headers"]
+    assert captured["body"]["thinking"] == {"type": "enabled", "budget_tokens": 777}  # D45
     blocks = captured["body"]["messages"][0]["content"]
     assert sum(1 for b in blocks if b["type"] == "image") == 2  # запрос + кандидат
     assert all(b["source"]["type"] == "base64" for b in blocks if b["type"] == "image")

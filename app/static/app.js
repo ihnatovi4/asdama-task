@@ -288,6 +288,7 @@ async function refreshConfig() {
   $('cfg_llm_url').value = ll.api_url || '';
   $('cfg_llm_minconf').value = ll.min_confidence ?? 60;
   $('cfg_llm_timeout').value = ll.timeout_s ?? 60;
+  $('cfg_llm_thinking').value = ll.thinking || 'default';
   $('cfg_llm_key').value = '';  // ключ не возвращаем никогда — только маска
   $('cfg_llm_key').placeholder = ll.api_key_masked ? 'задан: ' + ll.api_key_masked : 'не задан';
 }
@@ -298,6 +299,7 @@ const llmFromUi = () => ({
   api_url: $('cfg_llm_url').value.trim(),
   min_confidence: parseInt($('cfg_llm_minconf').value, 10),
   timeout_s: parseInt($('cfg_llm_timeout').value, 10),
+  thinking: $('cfg_llm_thinking').value,
 });
 
 $('applyLlm').addEventListener('click', async () => {

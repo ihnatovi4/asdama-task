@@ -177,7 +177,7 @@ def cmd_llm(args, cfg):
         sec = raw.setdefault("llm", {})
         updates = []
         for flag, key in (("model", "model"), ("api_url", "api_url"),
-                          ("key_file", "api_key_file")):
+                          ("key_file", "api_key_file"), ("thinking", "thinking")):
             val = getattr(args, flag)
             if val is not None:
                 sec[key] = val
@@ -254,6 +254,8 @@ def main(argv=None):
     p_llm_set.add_argument("--min-confidence", type=int, default=None, help="порог уверенности для принятия ответа")
     p_llm_set.add_argument("--timeout", type=int, default=None, help="таймаут запроса, с")
     p_llm_set.add_argument("--key-file", default=None, help="путь к файлу ключа относительно корня (llm.api_key_file)")
+    p_llm_set.add_argument("--thinking", default=None, choices=["default", "low", "off"],
+                           help="уровень рассуждений thinking-модели (Anthropic-адреса, D45)")
     p_llm_set.add_argument("--enable", dest="enable", action="store_true", default=None, help="включить арбитр")
     p_llm_set.add_argument("--disable", dest="enable", action="store_false", help="выключить арбитр")
     p_llm_key = llm_sub.add_parser("set-key", help="сохранить ключ API в llm.key (вне git)")
