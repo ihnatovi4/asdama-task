@@ -86,7 +86,7 @@ function renderVerdict(res) {
   el.className = 'verdict ' + res.verdict;
   const conf = res.verdict === 'not_found'
     ? 'лучшее сходство ' + fmtPct(res.best_score) + ' — ниже порога'
-    : 'уверенность ' + fmtPct(res.best_score);
+    : 'сходство ' + fmtPct(res.best_score);
   let llmRow = '';
   if (res.llm) {
     const what = res.llm.applied === 'candidate' ? 'подтверждено' :
