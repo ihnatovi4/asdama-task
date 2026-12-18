@@ -47,7 +47,7 @@ main { max-width: 960px; margin: 24px auto; padding: 0 20px; display: grid; gap:
 .dz-hint { color: var(--muted); font-size: 12px; margin-top: 6px; }
 .url-row { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
 .url-row .search-input { min-width: 0; }
-.url-row button { white-space: nowrap; padding: 9px 16px; }
+.url-row button { white-space: nowrap; }
 #urlStatus { min-height: 16px; margin: 6px 2px 0; }
 
 .progress { display: flex; align-items: center; gap: 12px; padding: 8px 4px; }
@@ -117,11 +117,11 @@ footer { text-align: center; color: var(--muted); font-size: 12px; padding: 20px
 .hint { font-size: 11px; color: var(--muted); line-height: 1.35; }
 .settings-grid label.check { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--text); }
 .row { display: flex; align-items: center; gap: 10px; margin: 8px 0; }
-.row button { padding: 8px 16px; border: 1px solid var(--accent); border-radius: 6px; background: #fff; color: var(--accent); font-weight: 600; cursor: pointer; }
-.row button.primary { background: var(--accent); color: #fff; }
-.row button.danger { border-color: var(--err); color: var(--err); }
-.row button.danger:hover { background: #fef2f2; }
-.row button:disabled { opacity: .5; cursor: default; }
+.row button, .url-row button { padding: 8px 16px; border: 1px solid var(--accent); border-radius: 6px; background: #fff; color: var(--accent); font-weight: 600; cursor: pointer; }
+.row button.primary, .url-row button.primary { background: var(--accent); color: #fff; }
+.row button.danger, .url-row button.danger { border-color: var(--err); color: var(--err); }
+.row button.danger:hover, .url-row button.danger:hover { background: #fef2f2; }
+.row button:disabled, .url-row button:disabled { opacity: .5; cursor: default; }
 .index-stats { font-size: 13px; color: var(--muted); margin-bottom: 10px; line-height: 1.5; }
 .index-stats b { color: var(--text); }
 .index-progress { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
