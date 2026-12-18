@@ -75,6 +75,13 @@ def cmd_search(args, cfg):
         print("  артикул %s | сходство %s | совпало с фото №%s карточки%s" % (
             it["product_id"], _fmt_score(it["score"]), it["matched_photo_i"], extra))
         print("  %s" % it["wb_url"])
+    others = res.get("llm_others") or []
+    if others and res.get("llm"):
+        print("Остальные кандидаты, отклонённые проверкой LLM:")
+        for it in others:
+            print("- %s" % it["name"])
+            print("  артикул %s | сходство %s" % (it["product_id"], _fmt_score(it["score"])))
+            print("  %s" % it["wb_url"])
     return 0
 
 

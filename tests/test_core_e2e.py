@@ -261,7 +261,8 @@ def test_prototype_aggregation_mode(tmp_path):
 
 def test_llm_overlay_promotes_ambiguous_to_exact(tmp_path):
     """D37: LLM-арбитр переводит «несколько вариантов» в exact по выбранному
-    кандидату; результат несёт llm-пометку."""
+    кандидату; результат несёт llm-пометку. D44: невыбранные кандидаты остаются
+    в llm_others (веб/CLI показывают их рядом с вердиктом)."""
     data_dir, cfg_path, photos = setup_catalog(tmp_path)
     cfg = load_config(cfg_path)
     cfg["llm"] = {"enabled": True, "stub": True, "stub_answer": "1", "stub_confidence": 100}
@@ -272,6 +273,8 @@ def test_llm_overlay_promotes_ambiguous_to_exact(tmp_path):
     assert res["verdict"] == "exact"
     assert res["llm"]["applied"] == "candidate"
     assert len(res["items"]) == 1
+    assert len(res["llm_others"]) == 1  # остальные кандидаты сохранены (в фикстуре 2 товара)
+    assert all(o["product_id"] != res["items"][0]["product_id"] for o in res["llm_others"])
 
 
 def test_llm_overlay_none_gives_not_found(tmp_path):
@@ -285,6 +288,7 @@ def test_llm_overlay_none_gives_not_found(tmp_path):
     assert res["verdict"] == "not_found"
     assert res["llm"]["applied"] == "none"
     assert res["items"] == []
+    assert len(res["llm_others"]) == 2  # D44: отвергнутые кандидаты видны (2 товара)
 
 
 def test_llm_overlay_low_confidence_falls_back(tmp_path):

@@ -306,32 +306,40 @@ class SearchService:
         out["llm"] = {"model": arb.name, "confidence": res["confidence"],
                       "reason": res["reason"], "applied": res["applied"]}
         if res["applied"] == "candidate":
-            item = dict(cand[res["answer"] - 1])
+            chosen = cand[res["answer"] - 1]
             out["verdict"] = "exact"
-            out["items"] = [item]
-            out["best_score"] = item["score"]
-            out["confidence"] = item["score"]
+            out["items"] = [dict(chosen)]
+            out["best_score"] = chosen["score"]
+            out["confidence"] = chosen["score"]
         elif res["applied"] == "none":
             out["verdict"] = "not_found"
             out["items"] = []
+        # D44 (просьба пользователя): невыбранные кандидаты остаются видны
+        # рядом с вердиктом LLM — и при «exact», и при «none»
+        chosen_pid = out["items"][0]["product_id"] if out["items"] else None
+        out["llm"]["others"] = [c for c in cand if c["product_id"] != chosen_pid]
         return out
 
+    def _card(self, it):
+        """Карточка результата (общая для основных кандидатов и «llm_others»)."""
+        product = self._product(it["product_id"])
+        return {
+            "product_id": it["product_id"],
+            "name": product["name"],
+            "brand": product.get("brand"),
+            "wb_url": product.get("wb_url"),
+            "score": round(it["score"], 4),
+            "confidence_pct": round(it["score"] * 100, 1),
+            "matched_photo_i": it["matched_photo_i"],
+            "query_i": it.get("query_i", 0),
+            "file": it.get("file"),
+            "photos": product.get("photos", []),
+        }
+
     def _build_result(self, prepared_uris, verdict, ranked, n_rows, compare_ms):
-        items = []
-        for it in verdict["items"]:
-            product = self._product(it["product_id"])
-            items.append({
-                "product_id": it["product_id"],
-                "name": product["name"],
-                "brand": product.get("brand"),
-                "wb_url": product.get("wb_url"),
-                "score": round(it["score"], 4),
-                "confidence_pct": round(it["score"] * 100, 1),
-                "matched_photo_i": it["matched_photo_i"],
-                "query_i": it.get("query_i", 0),
-                "file": it.get("file"),
-                "photos": product.get("photos", []),
-            })
+        items = [self._card(it) for it in verdict["items"]]
+        llm_others = [self._card(it)
+                      for it in (verdict.get("llm") or {}).get("others", [])]
         best_q = ranked[0].get("query_i", 0) if ranked else 0
         return {
             "verdict": verdict["verdict"],
@@ -344,6 +352,7 @@ class SearchService:
                     "not_found": "Товар не найден в тестовой базе",
                 }[verdict["verdict"]]),
             "items": items,
+            "llm_others": llm_others,
             "best_score": round(verdict["best_score"], 4) if verdict["best_score"] is not None else None,
             "stages": [],
             "compared": {
