@@ -75,7 +75,10 @@ async function getConfig() {
   const st = await chrome.storage.local.get(['filterMode', 'ingest', 'lastPageUrl', 'lastCaptureTs', 'products']);
   return {
     filterMode: st.filterMode || 'asdama',
-    ingest: st.ingest || 'http://127.0.0.1:8765/ingest',
+    // в поле — только база сервера (0.3.4, просьба пользователя): пути
+    // /ingest и /ingest-eval подставляются сами; хранить можно любой из
+    // прежних вариантов — normalizeBase снесёт хвост
+    ingest: WBCollect.normalizeBase(st.ingest) || 'http://127.0.0.1:8765',
     lastPageUrl: st.lastPageUrl || null,
     lastCaptureTs: st.lastCaptureTs || null,
     products: st.products || {},
@@ -96,11 +99,9 @@ async function addProducts(items) {
 }
 
 function normalizeIngest(u) {
-  // UX-фикс (D31) + самоисцеление (0.3.3): в поле можно вставить любой из двух
-  // адресов сервера (…/ingest или …/ingest-eval) — хвост сносится, хранится
-  // база + /ingest (адрес приёма каталога).
-  const base = WBCollect.normalizeBase(u);
-  return (base || '') ? base + '/ingest' : '';
+  // в поле хранится ТОЛЬКО база сервера, без путей (0.3.4): пользователь
+  // вставляет http://host:port — /ingest и /ingest-eval подставляются сами
+  return WBCollect.normalizeBase(u);
 }
 
 function buildExportFrom(products, filterMode, pageUrl) {
@@ -187,7 +188,8 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
             sendResponse({ ok: false, error: 'База пуста — нечего отправлять' });
             break;
           }
-          const target = normalizeIngest(cfg.ingest);
+          // путь приёма каталога подставляется от базы (0.3.4)
+          const target = (WBCollect.normalizeBase(cfg.ingest) || 'http://127.0.0.1:8765') + '/ingest';
           try {
             const res = await fetch(target, {
               method: 'POST',
@@ -228,8 +230,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
             sendResponse({ ok: false, error: 'фото ещё не собраны — правый клик на фото отзыва' });
             break;
           }
-          // тот же адрес приёма, что у каталога: база + /ingest-eval (0.3.3:
-          // нормализация через normalizeBase — хвосты /ingest[-eval] сносятся)
+          // тот же адрес сервера, путь приёма фото подставляется от базы
           const base = WBCollect.normalizeBase(st.ingest) || 'http://127.0.0.1:8765';
           const target = base + '/ingest-eval';
           const body = WBCollect.buildEvalExport(list, { source: 'extension' });
