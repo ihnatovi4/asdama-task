@@ -61,10 +61,12 @@ python -m app search examples/mini/query.png --stub --data-dir examples/mini
 ### Шаг 2. Нормализация и скачивание фото
 
 ```bash
-python3 scripts/build_db.py          # берёт data/raw/*.json
+python -m app build-db               # берёт data/raw/*.json (единая точка входа CLI)
 ```
 
-Скрипт (только stdlib): нормализует дампы → `data/catalog.json` (id/артикул, точное название, бренд, ссылка WB) и скачивает фото карточек с открытого CDN WB. Адреса фото строятся из артикула по формуле (`vol = nmID // 100000`, `part = nmID // 1000`), на товар берётся до 6 фото (настройка `collect.images_per_product`): разные ракурсы повышают устойчивость поиска. CDN на отсутствующие фото отвечает картинкой-заглушкой вместо 404 — скрипт отфильтровывает её по габаритам.
+Всё приложение — одна точка входа `python -m app <команда>`: `index | search | serve | evaluate | build-db`. Параметры скачивания без флагов берутся из `config.yaml` (секция `collect`): `--images-per-product`, `--probe-max`, `--workers` переопределяют.
+
+Сборщик (только stdlib, код в `app/build_db.py`): нормализует дампы → `data/catalog.json` (id/артикул, точное название, бренд, ссылка WB) и скачивает фото карточек с открытого CDN WB. Адреса фото строятся из артикула по формуле (`vol = nmID // 100000`, `part = nmID // 1000`), на товар берётся до 6 фото (настройка `collect.images_per_product`): разные ракурсы повышают устойчивость поиска. CDN на отсутствующие фото отвечает картинкой-заглушкой вместо 404 — отфильтровывается по габаритам.
 
 ### Живые фото для проверки (eval)
 
@@ -123,9 +125,9 @@ python -m app serve                 # веб: поиск, настройки, в
 ## Структура репозитория
 
 ```
-app/            приложение: preprocess, embedder, index, garbage, decision, service, cli, web (+ static)
+app/            приложение: build_db, preprocess, embedder, index, garbage, decision, service, cli, web (+ static)
 extension/      расширение MV3 + devtools-сниппет (сбор базы), README по установке
-scripts/        build_db.py — сборка базы из дампов (только stdlib)
+scripts/        build_db.py — обёртка совместимости над app/build_db.py; build_snippet.js — сборка сниппета
 data/           catalog.json, photos/, raw/ (дампы), cache/, index/ — собирается скриптами, в git не хранится
 eval/           живые фото из отзывов для проверки (в git не хранятся)
 tests/          pytest (ядро, decision, мусор-фильтр, API со stub) + node:test (логика расширения)

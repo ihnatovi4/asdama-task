@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
-"""Тесты build_db.py: распаковка дампов, нормализация, адреса фото, скачивание.
+"""Тесты build_db (app/build_db.py): распаковка дампов, нормализация, адреса
+фото, скачивание, скрипт-обёртка scripts/build_db.py.
 
 Сетевые функции проверяются на monkeypatch-заглушке — реальных запросов нет.
 """
@@ -10,8 +11,7 @@ import unittest.mock as mock
 
 import pytest
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "scripts"))
-import build_db  # noqa: E402
+from app import build_db  # noqa: E402
 
 
 # ---------------------------------------------------------------- дампы

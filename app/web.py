@@ -195,8 +195,8 @@ def create_app(cfg=None, service=None, config_path=None, base_cmd=None):
     }
     index_lock = threading.Lock()
 
-    # сбор базы = subprocess scripts/build_db.py (дампы расширения → catalog.json + фото);
-    # переопределяется в тестах (base_cmd)
+    # сбор базы = subprocess обёртки scripts/build_db.py (код в app/build_db.py,
+    # та же логика, что `python -m app build-db`); переопределяется в тестах (base_cmd)
     if base_cmd is None:
         base_cmd = [
             sys.executable,

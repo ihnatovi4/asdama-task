@@ -1,4 +1,4 @@
-"""CLI по ТЗ: python -m app index|search|serve (обязателен независимо от веба).
+"""CLI по ТЗ — единая точка входа: python -m app index|search|serve|evaluate|build-db.
 CLI и веб показывают одну и ту же информацию (D4): стадии, вердикт, уверенность.
 """
 import argparse
@@ -83,6 +83,23 @@ def cmd_serve(args, cfg):
     return 0
 
 
+def cmd_build_db(args, cfg):
+    """Дампы расширения → catalog.json + фото карточек (нормализация и скачивание,
+    код в app/build_db.py, только stdlib). Значения без флага берутся из
+    config.yaml (секция collect) — те же, что у кнопки «Собрать базу» в вебе."""
+    from . import build_db
+    coll = cfg.get("collect", {})
+    argv = list(args.dumps) + ["--out", args.out, "--photos-dir", args.photos_dir]
+    for flag, val in (
+        ("--images-per-product", args.images_per_product or coll.get("images_per_product")),
+        ("--probe-max", args.probe_max or coll.get("probe_max")),
+        ("--workers", args.workers or coll.get("workers")),
+    ):
+        if val:
+            argv += [flag, str(val)]
+    return build_db.main(argv)
+
+
 def cmd_evaluate(args, cfg):
     from . import evaluate
     svc = SearchService(cfg, stub=args.stub, data_dir=args.data_dir)
@@ -123,9 +140,18 @@ def main(argv=None):
     p_eval.add_argument("--out", default=None, help="сохранить JSON-отчёт (напр. eval/report.json)")
     p_eval.add_argument("--stub", action="store_true", help="stub-эмбеддер")
 
+    p_build = sub.add_parser("build-db", help="нормализация дампов и скачивание фото: дампы → catalog.json + фото карточек")
+    p_build.add_argument("dumps", nargs="*", help="JSON-дампы (по умолчанию data/raw/*.json)")
+    p_build.add_argument("--out", default="data/catalog.json", help="выходной catalog.json")
+    p_build.add_argument("--photos-dir", default="data/photos", help="каталог для фото")
+    p_build.add_argument("--images-per-product", type=int, default=None, help="потолок фото на карточку (по умолчанию: config.yaml → collect)")
+    p_build.add_argument("--probe-max", type=int, default=None, help="до какого i пробовать при отсутствии pics (по умолчанию: config.yaml → collect)")
+    p_build.add_argument("--workers", type=int, default=None, help="параллельные скачивания (по умолчанию: config.yaml → collect)")
+
     args = ap.parse_args(argv)
     cfg = load_config(args.config)
-    return {"index": cmd_index, "search": cmd_search, "serve": cmd_serve, "evaluate": cmd_evaluate}[args.cmd](args, cfg)
+    return {"index": cmd_index, "search": cmd_search, "serve": cmd_serve,
+            "evaluate": cmd_evaluate, "build-db": cmd_build_db}[args.cmd](args, cfg)
 
 
 if __name__ == "__main__":

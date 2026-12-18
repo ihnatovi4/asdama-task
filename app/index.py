@@ -65,7 +65,7 @@ def build_index(cfg, catalog_path, embedder, data_dir=None, progress=None, batch
     catalog = load_catalog(catalog_path)
     entries = collect_entries(catalog)
     if not entries:
-        raise RuntimeError("в каталоге нет фото — сначала запустите scripts/build_db.py")
+        raise RuntimeError("в каталоге нет фото — сначала запустите python -m app build-db")
 
     vectors = np.empty((len(entries), embedder.dim if embedder.dim else 512), dtype=np.float32)
     pending = []  # (idx, img_path)
