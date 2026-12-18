@@ -31,6 +31,7 @@ class SearchService:
         self.meta = None
         self.catalog = None
         self.suspicious_keys = set()
+        self.template_suspicious_keys = set()
         self.prototype_mode = False
         self.prototype_matrix = None
         self.prototype_pids = None
@@ -56,9 +57,15 @@ class SearchService:
         self.load_catalog()
         if self.embedder is None:
             self.embedder = get_embedder(self.cfg, stub=self.stub)
-        # ключи «подозрительных» фото (D16 п.5): они не должны давать «exact»
+        # ключи «подозрительных» фото (D16 п.5): они не должны давать «exact»;
+        # подмножество вида «template» (D42) дополнительно блокирует LLM-арбитра
+        susp = self.meta.get("garbage", {}).get("suspicious", [])
         self.suspicious_keys = {
-            (s["product_id"], s["photo_i"]) for s in self.meta.get("garbage", {}).get("suspicious", [])
+            (s["product_id"], s["photo_i"]) for s in susp
+        }
+        self.template_suspicious_keys = {
+            (s["product_id"], s["photo_i"]) for s in susp
+            if s.get("kind", "template") == "template"
         }
         self._build_prototypes()
         return self.meta
@@ -106,6 +113,7 @@ class SearchService:
         self.meta = None
         self.catalog = None
         self.suspicious_keys = set()
+        self.template_suspicious_keys = set()
         self.prototype_matrix = None
         self.prototype_pids = None
 
@@ -256,11 +264,27 @@ class SearchService:
                     "guard_demoted": True,
                 }
         # D37 (идея пользователя): LLM-арбитр для «несколько вариантов» — замер на
-        # живом eval strict 13% → 40%. Guard не переигрываем: пометку guard_demoted
-        # оставляем приоритетной (шаблонные фото не должны давать exact даже с LLM).
-        if verdict["verdict"] == "ambiguous" and query_bytes and not verdict.get("guard_demoted"):
+        # живом eval strict 13% → 40%. Guard переигрываем выборочно (D42):
+        # понижение по фото, похожим на ИСКЛЮЧЁННЫЙ шаблон, LLM блокирует
+        # (шаблон не должен дать exact даже с арбитром); понижение по фото,
+        # похожим на фото ДРУГОГО товара (двойник расцветки/размера, замер
+        # 2026-12-18: 33 из 35 подозрительных), арбитру разрешено — различение
+        # близнецов и есть его работа (замер twin: LLM верен 2/2).
+        if verdict["verdict"] == "ambiguous" and query_bytes \
+                and not self._guard_blocks_llm(verdict, ranked):
             verdict = self._llm_overlay(verdict, ranked, query_bytes)
         return verdict
+
+    def _guard_blocks_llm(self, verdict, ranked):
+        """True — guard понизил exact из-за фото-«шаблона» (LLM запрещён).
+        False — нет guard-понижения или подозрительность вида «двойник».
+        Старые индексы без kind считаются шаблонными (безопасный дефолт)."""
+        if not verdict.get("guard_demoted"):
+            return False
+        if not ranked:
+            return True
+        key = (ranked[0]["product_id"], ranked[0]["matched_photo_i"])
+        return key in self.template_suspicious_keys
 
     def _llm_overlay(self, verdict, ranked, query_bytes):
         """Внешний LLM выбирает из кандидатов (или «none») — исход пересчитывается.

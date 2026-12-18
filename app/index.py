@@ -132,7 +132,8 @@ def build_index(cfg, catalog_path, embedder, data_dir=None, progress=None, batch
             ],
             "suspicious": [
                 {"product_id": s["entry"]["product_id"], "photo_i": s["entry"]["photo_i"],
-                 "file": s["entry"]["file"], "max_sim": round(s["max_sim"], 4)}
+                 "file": s["entry"]["file"], "max_sim": round(s["max_sim"], 4),
+                 "kind": s.get("kind", "template")}
                 for s in report["suspicious"]
             ],
         },

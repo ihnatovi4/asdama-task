@@ -119,3 +119,27 @@ def test_all_distinct_kept():
     vecs = [basis(0), basis(1), basis(2)]
     res = filter_garbage(entries, vecs)
     assert len(res["keep"]) == 3 and res["excluded"] == [] and res["suspicious"] == []
+
+
+def test_suspicious_kind_template_vs_twin():
+    """D42: вид подозрительности — с КЕМ совпадение. Похожесть на исключённый
+    шаблон → kind='template'; на фото другого товара (оба в индексе) → 'twin'."""
+    entries = [
+        entry(1, 1), entry(2, 1), entry(3, 1),          # общий шаблон → исключится
+        entry(4, 1),                                    # похож на шаблон
+        entry(5, 1), entry(6, 1),                       # двойники, оба остаются
+    ]
+    t = basis(0)
+    vecs = [
+        t, t, t,
+        mix(t, basis(7), 0.9),                          # ~0.9 к шаблону
+        basis(2), mix(basis(2), basis(7), 0.9),         # ~0.9 друг к другу
+    ]
+    res = filter_garbage(entries, vecs, k_products=3)
+    kept = {(e["product_id"], e["photo_i"]) for e in res["keep"]}
+    assert kept == {(4, 1), (5, 1), (6, 1)}  # шаблон исключается целиком (D16)
+    kinds = {(s["entry"]["product_id"], s["entry"]["photo_i"]): s["kind"]
+             for s in res["suspicious"]}
+    assert kinds[(4, 1)] == "template"   # контрагент — исключённый шаблон
+    assert kinds[(5, 1)] == "twin"       # контрагент — живое фото товара 6
+    assert kinds[(6, 1)] == "twin"

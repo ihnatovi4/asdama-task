@@ -301,8 +301,8 @@ def test_llm_overlay_low_confidence_falls_back(tmp_path):
 
 
 def test_llm_overlay_respects_guard(tmp_path):
-    """Guard D16 приоритетнее LLM: пониженное «подозрительным» фото exact
-    не поднимается обратно даже уверенным LLM."""
+    """D42: guard-понижение по фото вида «template» (похоже на исключённый
+    шаблон) блокирует LLM — шаблон не должен дать exact даже с арбитром."""
     data_dir, cfg_path, photos = setup_catalog(tmp_path)
     cfg = load_config(cfg_path)
     cfg["llm"] = {"enabled": True, "stub": True, "stub_answer": "1", "stub_confidence": 100}
@@ -310,9 +310,28 @@ def test_llm_overlay_respects_guard(tmp_path):
     svc = SearchService(cfg, stub=True, data_dir=data_dir)
     svc.build_index()
     svc.suspicious_keys = {(222, 1)}  # фото №1 товара 222 — «подозрительное»
+    svc.template_suspicious_keys = {(222, 1)}  # вид «template» → LLM запрещён
     res = svc.search_bytes(photos[222][0])  # exact 100% → guard понижает → LLM не вызывается
     assert res["verdict"] == "ambiguous"
-    assert res["llm"] is None  # LLM не вызывался: guard приоритетнее
+    assert res["llm"] is None  # LLM не вызывался: guard (template) приоритетнее
+
+
+def test_llm_overlay_allowed_for_twin_guard(tmp_path):
+    """D42: guard-понижение по фото вида «twin» (похоже на фото ДРУГОГО товара)
+    LLM-арбитра не блокирует — различение двойников его работа (замер 2026-12-18:
+    все 6 guard-кейсов живого eval — twin, LLM верен 2/2, остальные — сбои провайдера)."""
+    data_dir, cfg_path, photos = setup_catalog(tmp_path)
+    cfg = load_config(cfg_path)
+    cfg["llm"] = {"enabled": True, "stub": True, "stub_answer": "1", "stub_confidence": 100}
+    cfg["decision"] = {**cfg["decision"], "suspicious_floor": 1.5}
+    svc = SearchService(cfg, stub=True, data_dir=data_dir)
+    svc.build_index()
+    svc.suspicious_keys = {(222, 1)}        # guard понизит exact
+    svc.template_suspicious_keys = set()    # но вид «twin» → арбитру можно
+    res = svc.search_bytes(photos[222][0])
+    assert res["verdict"] == "exact"        # LLM подтвердил кандидата 1
+    assert res["llm"]["applied"] == "candidate"
+    assert res["items"][0]["product_id"] == 222
 
 
 def test_llm_disabled_leaves_verdicts_alone(tmp_path):

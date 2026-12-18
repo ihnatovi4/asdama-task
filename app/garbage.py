@@ -116,19 +116,26 @@ def filter_garbage(entries, vectors, k_products=TEMPLATE_K_PRODUCTS,
     # «подозрительные»: перекрёстная похожесть [lo, hi) — только пометка.
     # Сравниваем против ВСЕХ исходных фото, включая исключённые шаблоны:
     # у шаблона его близнецы удалены из индекса, и без этого сравнения
-    # «вариант инфографики» терял источник похожести (баг с живой базы 2026-12-17).
+    # «вариант инфографики» терял источник похожести (баг правки).
+    # kind (D42): с КЕМ совпадение — с исключённым шаблоном («template»:
+    # guard жёсткий, LLM-арбитру запрещено) или с фото другого товара
+    # («twin»: двойник расцветки/размера — guard понижает exact, но арбитру
+    # разрешён, это его основной кейс).
     suspicious = []
+    keep_id_set = {id(e) for e in final_keep}
     if final_keep and len(entries) > 0:
         mat_all = np.asarray(vectors, dtype=np.float32)
         sims_all = mat_all @ mat_all.T  # близости, а не сырые векторы (баг правки)
         product_ids = [e["product_id"] for e in entries]
         for e in final_keep:
             i = orig_idx[id(e)]
-            other = [float(sims_all[i, j]) for j in range(len(entries))
+            other = [(float(sims_all[i, j]), j) for j in range(len(entries))
                      if product_ids[j] != e["product_id"]]
             if other:
-                mx = float(max(other))
+                mx, j = max(other)
                 if suspicious_lo <= mx < suspicious_hi:
-                    suspicious.append({"entry": e, "max_sim": mx})
+                    suspicious.append({"entry": e, "max_sim": mx,
+                                       "kind": "twin" if id(entries[j]) in keep_id_set
+                                       else "template"})
 
     return {"keep": final_keep, "excluded": excluded, "suspicious": suspicious}

@@ -61,8 +61,8 @@ PROMPT = """Ты помогаешь найти карточку игрушки �
 {{"answer": "none" или номер кандидата "1".."n", "confidence": 0-100, "reason": "до 200 символов"}}"""
 
 
-def jpeg_b64(img_bytes, max_side=448):
-    """Байты фото (или путь к файлу) → JPEG data-URI с прижатием размера."""
+def jpeg_b64_parts(img_bytes, max_side=448):
+    """Байты фото (или путь к файлу) → (base64, media_type) JPEG с прижатием."""
     if isinstance(img_bytes, str):
         img = Image.open(img_bytes)
     else:
@@ -74,7 +74,13 @@ def jpeg_b64(img_bytes, max_side=448):
         img = img.resize((round(w * scale), round(h * scale)), Image.LANCZOS)
     buf = io.BytesIO()
     img.save(buf, format="JPEG", quality=82)
-    return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
+    return base64.b64encode(buf.getvalue()).decode("ascii"), "image/jpeg"
+
+
+def jpeg_b64(img_bytes, max_side=448):
+    """Байты фото (или путь к файлу) → JPEG data-URI (OpenAI-формат)."""
+    b64, mt = jpeg_b64_parts(img_bytes, max_side)
+    return "data:%s;base64,%s" % (mt, b64)
 
 
 def parse_reply(text):
@@ -139,6 +145,13 @@ class LlmArbiter:
         """Готов ли арбитр: включён, есть модель и ключ."""
         return bool(self.enabled and self.model and self.api_key)
 
+    @property
+    def anthropic_mode(self):
+        """True — адрес Anthropic Messages API (напр. z.ai …/api/anthropic…):
+        другой формат запроса/ответа и заголовок x-api-key вместо Bearer.
+        Определяется по пути — настройка провайдера остаётся одним полем URL."""
+        return "/anthropic" in self.api_url
+
     def ping(self):
         """«Проверить» в настройках: короткий реальный вызов без картинок —
         проверяет ключ, модель и сеть. Возвращает {ok, model?, latency_ms?, error?}."""
@@ -146,42 +159,89 @@ class LlmArbiter:
             return {"ok": False, "error": "арбитр выключен или ключ не задан"}
         import time
         t0 = time.time()
-        body = {"model": self.model, "temperature": 0, "max_tokens": 5,
-                "messages": [{"role": "user", "content": "ping"}]}
-        headers = {"Authorization": "Bearer " + self.api_key, "Content-Type": "application/json"}
+        if self.anthropic_mode:
+            # запас по токенам: thinking-модели тратят их на рассуждения до текста
+            body = {"model": self.model, "max_tokens": 512,
+                    "messages": [{"role": "user", "content": "ping"}]}
+            headers = {"x-api-key": self.api_key, "anthropic-version": "2023-06-01",
+                       "Content-Type": "application/json"}
+        else:
+            body = {"model": self.model, "temperature": 0, "max_tokens": 5,
+                    "messages": [{"role": "user", "content": "ping"}]}
+            headers = {"Authorization": "Bearer " + self.api_key, "Content-Type": "application/json"}
         try:
             r = httpx.post(self.api_url, headers=headers, json=body, timeout=self.timeout_s)
             r.raise_for_status()
             data = r.json()
             if data.get("error"):
                 return {"ok": False, "error": str(data["error"])[:200]}
+            if self.anthropic_mode:
+                text = self._anthropic_text(data)
+                if not text:
+                    return {"ok": False, "error": "нет текста в ответе (Anthropic): " + str(data)[:140]}
+            elif "choices" not in data:
+                # ловим неверный эндпоинт: HTTP 200, но ответ не в формате /chat/completions
+                return {"ok": False, "error": "ответ не в формате OpenAI (нет choices) — "
+                        "нужен адрес …/chat/completions; ответ провайдера: " + str(data)[:140]}
             return {"ok": True, "model": self.model,
                     "latency_ms": int((time.time() - t0) * 1000)}
         except Exception as e:
             return {"ok": False, "error": str(e)[:200]}
 
+    @staticmethod
+    def _anthropic_text(data):
+        """Текст ответа Anthropic Messages: content — список блоков; текст дают
+        только блоки type='text' (есть ещё thinking/инструменты)."""
+        parts = []
+        for b in data.get("content", []) if isinstance(data.get("content"), list) else []:
+            if isinstance(b, dict) and b.get("type") == "text":
+                parts.append(b.get("text") or "")
+        return "".join(parts)
+
     def arbitrate(self, query_images, candidates):
         """query_images — до 3 байтовых фото запроса; candidates — список
         {product_id, path} (по одному «сработавшему» фото на карточку).
         Возвращает {answer: 1..n|None, confidence, reason} или None при сбое —
-        вызывающий код тогда просто оставляет эмбеддинг-вердикт."""
+        вызывающий код тогда просто оставляет эмбеддинг-вердикт.
+        Форматы: OpenAI /chat/completions и Anthropic Messages (auto по URL, D42)."""
         if not self.available() or not candidates or not query_images:
             return None
         n = len(candidates)
-        content = [{"type": "text", "text": PROMPT.format(n=n)}]
-        for img in query_images[:3]:
-            content.append({"type": "image_url", "image_url": {"url": jpeg_b64(img)}})
-        for i, c in enumerate(candidates, 1):
-            content.append({"type": "text", "text": "КАНДИДАТ %d:" % i})
-            content.append({"type": "image_url", "image_url": {"url": jpeg_b64(c["path"])}})
-        body = {"model": self.model, "temperature": 0, "max_tokens": 1200,
-                "messages": [{"role": "user", "content": content}]}
-        headers = {"Authorization": "Bearer " + self.api_key, "Content-Type": "application/json"}
+        prompt = PROMPT.format(n=n)
+        if self.anthropic_mode:
+            blocks = [{"type": "text", "text": prompt}]
+            for img in query_images[:3]:
+                b64, mt = jpeg_b64_parts(img)
+                blocks.append({"type": "image", "source": {"type": "base64", "media_type": mt, "data": b64}})
+            for i, c in enumerate(candidates, 1):
+                blocks.append({"type": "text", "text": "КАНДИДАТ %d:" % i})
+                b64, mt = jpeg_b64_parts(c["path"])
+                blocks.append({"type": "image", "source": {"type": "base64", "media_type": mt, "data": b64}})
+            body = {"model": self.model, "max_tokens": 2000,
+                    "messages": [{"role": "user", "content": blocks}]}
+            headers = {"x-api-key": self.api_key, "anthropic-version": "2023-06-01",
+                       "Content-Type": "application/json"}
+        else:
+            content = [{"type": "text", "text": prompt}]
+            for img in query_images[:3]:
+                content.append({"type": "image_url", "image_url": {"url": jpeg_b64(img)}})
+            for i, c in enumerate(candidates, 1):
+                content.append({"type": "text", "text": "КАНДИДАТ %d:" % i})
+                content.append({"type": "image_url", "image_url": {"url": jpeg_b64(c["path"])}})
+            body = {"model": self.model, "temperature": 0, "max_tokens": 1200,
+                    "messages": [{"role": "user", "content": content}]}
+            headers = {"Authorization": "Bearer " + self.api_key, "Content-Type": "application/json"}
         try:
             r = httpx.post(self.api_url, headers=headers, json=body, timeout=self.timeout_s)
             r.raise_for_status()
-            msg = r.json()["choices"][0]["message"]
-            reply = parse_reply((msg.get("content") or "") + "\n" + (msg.get("reasoning") or ""))
+            data = r.json()
+            if data.get("error"):
+                raise ValueError(str(data["error"])[:200])
+            if self.anthropic_mode:
+                reply = parse_reply(self._anthropic_text(data))
+            else:
+                msg = data["choices"][0]["message"]
+                reply = parse_reply((msg.get("content") or "") + "\n" + (msg.get("reasoning") or ""))
         except Exception as e:  # сеть/таймаут/формат — фолбэк без LLM (D37)
             print("[llm] арбитраж не удался: %s" % e, flush=True)
             return None
