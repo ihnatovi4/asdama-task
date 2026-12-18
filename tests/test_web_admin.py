@@ -257,3 +257,29 @@ def test_base_clear_rejected_while_base_running(tmp_path):
         if not client.get("/api/base/status").json()["running"]:
             break
         time.sleep(0.05)
+
+
+def test_llm_key_masked_and_saved_via_api(tmp_path, monkeypatch):
+    """D38: ключ не возвращается никогда (только маска), сохранение из веба
+    идёт в управляемый файл llm.key (вне git), замаскированное значение
+    обратно не сохраняется."""
+    from app import llm as llm_mod
+    monkeypatch.setattr(llm_mod, "managed_key_path", lambda: str(tmp_path / "llm.key"))
+    client, svc, photos, _ = build_client(tmp_path)
+
+    client.post("/api/config", json={"llm": {"enabled": True, "model": "test-model"}})
+    r = client.post("/api/config", json={"llm": {"api_key": "sk-or-v1-abcdef123456"}})
+    assert "llm.api_key" in r.json()["changed"]
+    keyfile = tmp_path / "llm.key"
+    assert keyfile.exists() and keyfile.read_text(encoding="utf-8").strip() == "sk-or-v1-abcdef123456"
+
+    cfg = client.get("/api/config").json()["llm"]
+    assert cfg["api_key_masked"].startswith("••")
+    assert cfg["api_key_masked"].endswith("3456")
+    assert "abcdef123456" not in json.dumps(client.get("/api/config").json())
+    assert cfg["api_key_set"] and cfg["available"]
+
+    # замаскированное значение присылать обратно бессмысленно — не перезаписывает
+    r2 = client.post("/api/config", json={"llm": {"api_key": cfg["api_key_masked"]}})
+    assert r2.json()["changed"] == []
+    assert keyfile.read_text(encoding="utf-8").strip() == "sk-or-v1-abcdef123456"

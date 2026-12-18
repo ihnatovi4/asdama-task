@@ -133,11 +133,25 @@ def create_app(cfg=None, service=None, config_path=None, base_cmd=None):
 
     @app.get("/api/config")
     def get_config():
+        # ключ наружу не отдаём никогда — только маска (D38)
+        from .llm import LlmArbiter, mask_key, managed_key_path
+        arb = LlmArbiter(svc.cfg.get("llm") or {})
         return {
             "decision": svc.cfg.get("decision"),
             "preprocess": svc.cfg.get("preprocess"),
             "model": (svc.meta or {}).get("model") or svc.cfg.get("model", {}).get("name"),
             "stale": svc.stale() if svc.meta else False,
+            "llm": {
+                **(svc.cfg.get("llm") or {}),
+                "api_key_masked": mask_key(arb.api_key),
+                "api_key_set": bool(arb.api_key),
+                "api_key_source": ("env" if arb.api_key and os.environ.get(
+                    (svc.cfg.get("llm") or {}).get("api_key_env") or "ASDAMA_LLM_API_KEY")
+                    else ("file: llm.key" if os.path.exists(managed_key_path())
+                          else ("file: " + str((svc.cfg.get("llm") or {}).get("api_key_file"))
+                                if (svc.cfg.get("llm") or {}).get("api_key_file") else "—"))),
+                "available": arb.available(),
+            },
         }
 
     @app.post("/api/base/clear")
@@ -184,6 +198,14 @@ def create_app(cfg=None, service=None, config_path=None, base_cmd=None):
             except (TypeError, ValueError):
                 raise HTTPException(400, "top_k должно быть целым числом")
         llm = body.get("llm") or {}
+        # ключ — особый случай: в cfg и config.yaml не попадает никогда,
+        # пишется в управляемый файл llm.key (вне git); замаскированное
+        # значение обратно присылать бессмысленно — игнорируем
+        raw_key = str(llm.get("api_key") or "").strip()
+        if raw_key and "•" not in raw_key and "*" not in raw_key:
+            from .llm import save_managed_key
+            save_managed_key(raw_key)
+            changed.append("llm.api_key")
         for key in ("enabled",):
             if key in llm:
                 svc.cfg.setdefault("llm", {})[key] = bool(llm[key])

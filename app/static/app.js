@@ -242,7 +242,39 @@ async function refreshConfig() {
   $('cfg_input_size').value = c.preprocess.input_size ?? 224;
   $('cfg_rembg').checked = !!c.preprocess.rembg;
   $('prepWarn').hidden = !c.stale;
+  const ll = c.llm || {};
+  $('cfg_llm_enabled').checked = !!ll.enabled;
+  $('cfg_llm_model').value = ll.model || '';
+  $('cfg_llm_url').value = ll.api_url || '';
+  $('cfg_llm_minconf').value = ll.min_confidence ?? 60;
+  $('cfg_llm_timeout').value = ll.timeout_s ?? 60;
+  $('cfg_llm_key').value = '';  // ключ не возвращаем никогда — только маска
+  $('cfg_llm_key').placeholder = ll.api_key_masked ? 'задан: ' + ll.api_key_masked : 'не задан';
+  $('llmKeyState').textContent = 'ключ: ' + (ll.api_key_set
+    ? 'задан (' + (ll.api_key_masked || '••••') + ', источник: ' + (ll.api_key_source || '—') + ')'
+    : 'не задан (env ' + (ll.api_key_env || 'ASDAMA_LLM_API_KEY') + ', файл llm.key или llm.api_key_file)') +
+    ' · арбитр ' + (ll.available ? 'готов' : 'не готов');
 }
+
+const llmFromUi = () => ({
+  enabled: $('cfg_llm_enabled').checked,
+  model: $('cfg_llm_model').value.trim(),
+  api_url: $('cfg_llm_url').value.trim(),
+  min_confidence: parseInt($('cfg_llm_minconf').value, 10),
+  timeout_s: parseInt($('cfg_llm_timeout').value, 10),
+});
+
+$('applyLlm').addEventListener('click', () => postConfig({ llm: llmFromUi() }, 'llmStatus'));
+
+$('saveLlmKey').addEventListener('click', async () => {
+  const key = $('cfg_llm_key').value.trim();
+  if (!key) { $('llmStatus').textContent = 'введите ключ в поле выше'; return; }
+  const r = await postConfig({ llm: { api_key: key } }, 'llmStatus');
+  if (r) {
+    $('cfg_llm_key').value = '';
+    refreshConfig();
+  }
+});
 
 async function postConfig(body, statusEl) {
   const r = await (await fetch('/api/config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).json();

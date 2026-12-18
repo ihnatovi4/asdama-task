@@ -23,6 +23,31 @@ from PIL import Image
 
 API_URL_DEFAULT = "https://openrouter.ai/api/v1/chat/completions"
 
+# управляемый файл ключа (вне git, .gitignore): пишется из веба и CLI
+MANAGED_KEY_FILE = "llm.key"
+
+
+def _repo_root():
+    return os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def managed_key_path():
+    return os.path.join(_repo_root(), MANAGED_KEY_FILE)
+
+
+def save_managed_key(key):
+    """Ключ из веба/CLI → в управляемый файл (в git не попадает)."""
+    with open(managed_key_path(), "w", encoding="utf-8") as f:
+        f.write(key.strip())
+
+
+def mask_key(key):
+    """Ключ → «sk-••••••••ab12»: все символы звёздочками/точками, виден хвост."""
+    if not key:
+        return ""
+    tail = key[-4:] if len(key) > 8 else ""
+    return "•" * (len(key) - len(tail)) + tail
+
 PROMPT = """Ты помогаешь найти карточку игрушки на Wildberries по фото из отзыва.
 Первое изображение — ФОТО ЗАПРОСА (фото покупателя). Дальше — КАНДИДАТЫ 1..{n}
 из каталога (по одному фото на кандидата).
@@ -96,12 +121,16 @@ class LlmArbiter:
         self.name = self.model or "llm"
 
     def _read_key(self):
+        """Приоритет ключа (D38): переменная окружения → управляемый файл
+        llm.key (пишется из веба/CLI) → файл из llm.api_key_file."""
         key = os.environ.get(self.cfg.get("api_key_env") or "ASDAMA_LLM_API_KEY")
         if key:
             return key.strip()
+        if os.path.exists(managed_key_path()):
+            return open(managed_key_path(), encoding="utf-8").read().strip()
         key_file = self.cfg.get("api_key_file")
         if key_file:
-            path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), key_file)
+            path = os.path.join(_repo_root(), key_file)
             if os.path.exists(path):
                 return open(path, encoding="utf-8").read().strip()
         return None

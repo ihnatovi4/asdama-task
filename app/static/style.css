@@ -101,6 +101,8 @@ footer { text-align: center; color: var(--muted); font-size: 12px; padding: 20px
 .settings-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 24px; margin-bottom: 12px; }
 .settings-grid label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
 .settings-grid input[type="number"] { padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; font-size: 14px; width: 140px; }
+.settings-grid input[type="text"].wide { width: 100%; padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; font-size: 13px; font-family: ui-monospace, monospace; }
+.settings-grid input[type="password"] { width: 100%; padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; font-size: 13px; font-family: ui-monospace, monospace; }
 .settings-grid label.check { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--text); }
 .row { display: flex; align-items: center; gap: 10px; margin: 8px 0; }
 .row button { padding: 8px 16px; border: 1px solid var(--accent); border-radius: 6px; background: #fff; color: var(--accent); font-weight: 600; cursor: pointer; }
