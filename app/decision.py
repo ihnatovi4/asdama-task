@@ -24,16 +24,18 @@ def decide(scored, cfg):
     if not scored:
         return {"verdict": "not_found", "items": [], "best_score": None, "confidence": None}
 
-    s1 = float(scored[0]["score"])
-    s2 = float(scored[1]["score"]) if len(scored) > 1 else -inf
+    # скорости сравниваются округлёнными до сотых (D47): показ «80.0%» при
+    # реальном 0.7999 не должен уводить спор в LLM — видно 80.0 → решает 80
+    s1 = round(float(scored[0]["score"]), 2)
+    s2 = round(float(scored[1]["score"]), 2) if len(scored) > 1 else -inf
 
     if s1 >= t_exact and (s1 - s2) >= margin:
         return {"verdict": "exact", "items": [scored[0]], "best_score": s1, "confidence": s1}
     if s1 >= t_match:
         # кандидаты = только варианты не ниже порога вариантов (логика пользователя
         # 2026-12-18): нижепороговые хвосты — шум, они не попадают ни в выдачу,
-        # ни на рассмотрение LLM
-        items = [s for s in scored if float(s["score"]) >= t_match][:top_k]
+        # ни на рассмотрение LLM; округление как у сравнения (D47)
+        items = [s for s in scored if round(float(s["score"]), 2) >= t_match][:top_k]
         # D35 (идея пользователя): большой отрыв топ-1 → остальные не показываем —
         # хвост здесь шум, а не конкурирующие варианты. Порог variant_gap
         # (0 или отсутствие ключа = показывать все top_k, как раньше).

@@ -281,7 +281,8 @@ class SearchService:
         dcfg = self.cfg.get("decision", {})
         floor = float(dcfg.get("t_match", 0.65))
         top_k = max(1, int(dcfg.get("top_k", 3)))
-        return [r for r in ranked if float(r["score"]) >= floor][:top_k]
+        # округление до сотых — как в решении (D47): 0.6499 отображается «65.0%»
+        return [r for r in ranked if round(float(r["score"]), 2) >= floor][:top_k]
 
     def _guard_blocks_llm(self, verdict, ranked):
         """True — guard понизил exact из-за фото-«шаблона» (LLM запрещён).

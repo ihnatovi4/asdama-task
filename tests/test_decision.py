@@ -63,6 +63,15 @@ def test_single_item_exact():
     assert res["verdict"] == "exact"
 
 
+def test_scores_compare_rounded_to_hundredths():
+    """D47: 0.7999 показывается как «80.0%» — и должен решать как 0.80,
+    а не уводить спор в LLM из-за скрытого хвоста float."""
+    res = decide([item(1, 0.7999), item(2, 0.60)],
+                 {"t_exact": 0.80, "t_match": 0.65, "margin": 0.02, "top_k": 3})
+    assert res["verdict"] == "exact"
+    assert res["best_score"] == 0.8
+
+
 def test_thresholds_from_cfg_not_hardcoded():
     cfg = {"t_exact": 0.50, "t_match": 0.30, "margin": 0.20, "top_k": 3}
     assert decide([item(1, 0.55), item(2, 0.30)], cfg)["verdict"] == "exact"  # отрыв 0.25 ≥ margin
