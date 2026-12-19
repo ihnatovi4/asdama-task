@@ -86,18 +86,21 @@ def create_app(cfg=None, service=None, config_path=None, base_cmd=None):
         return {"total": len(items), "total_all": len(catalog_products), "products": items[:300]}
 
     @app.post("/api/search")
-    def search(file: UploadFile = File(...)):
+    def search(file: UploadFile = File(...), decorate: bool = True):
+        """decorate=0 (D53) — CLI-путь: без data-URI карточек (каждый — полный
+        конвейер с rembg на лету), которые CLI всё равно не показывает."""
         if not svc.ready():
             raise HTTPException(503, "Индекс не построен — запустите «python -m app index» или вкладку «Индексация»")
         data = file.file.read()
         if not data:
             raise HTTPException(400, "Пустой файл")
         res = svc.search_bytes(data)
-        res = _decorate_result(res, svc)
+        if decorate:
+            res = _decorate_result(res, svc)
         return res
 
     @app.post("/api/search-multi")
-    def search_multi(files: list[UploadFile] = File(...)):
+    def search_multi(files: list[UploadFile] = File(...), decorate: bool = True):
         """Мульти-запрос: несколько фото одного объекта → объединение улик
         (скор товара = max по всем парам «фото запроса × фото карточки»)."""
         if not svc.ready():
@@ -107,7 +110,8 @@ def create_app(cfg=None, service=None, config_path=None, base_cmd=None):
         if not datas:
             raise HTTPException(400, "Пустые файлы")
         res = svc.search_multi_bytes(datas)
-        res = _decorate_result(res, svc)
+        if decorate:
+            res = _decorate_result(res, svc)
         return res
 
     @app.post("/api/search-stream")

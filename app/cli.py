@@ -1,11 +1,15 @@
 """CLI по ТЗ — единая точка входа: python -m app index|search|serve|stop|evaluate|build-db.
 CLI и веб показывают одно и то же решение (D4): вердикт, уверенность, карточки;
 тайминги стадий — только в вебе (D50: из CLI убраны по просьбе пользователя).
+search при запущенном веб-интерфейсе ищет через него (D53) — модель уже в памяти.
 """
 import argparse
+import json
 import os
 import sys
 import time
+import urllib.error
+import urllib.request
 
 from .config import load_config
 from .service import SearchService
@@ -13,6 +17,72 @@ from .service import SearchService
 
 def _fmt_score(s):
     return "%5.1f%%" % (s * 100)
+
+
+def _probe_server(base, timeout=1.0):
+    """GET /api/stats: если отвечает нашим JSON (dict с «indexed») — это
+    запущенный веб-сервер, возвращаем stats; иначе None (не слушается,
+    чужой сервис, ошибка)."""
+    try:
+        with urllib.request.urlopen(base + "/api/stats", timeout=timeout) as resp:
+            stats = json.loads(resp.read().decode("utf-8"))
+    except (urllib.error.URLError, OSError, ValueError):
+        return None
+    return stats if isinstance(stats, dict) and "indexed" in stats else None
+
+
+def _find_running_server(cfg):
+    """Базовый URL запущенного веб-сервера и его /api/stats, либо (None, None).
+
+    Сначала порт из config.yaml (быстрый путь: один локальный запрос, без
+    запуска ps/lsof); если там никто не ответил — фактические порты
+    экземпляров «python -m app serve» (find_instances, D52), сервер мог быть
+    запущен со своим PORT. Живой — тот, чей /api/stats отвечает нашим JSON."""
+    cfg_url = "http://127.0.0.1:%d" % int((cfg.get("server") or {}).get("port") or 8765)
+    stats = _probe_server(cfg_url)
+    if stats is not None:
+        return cfg_url, stats
+
+    from .web import find_instances  # лениво: web тянет fastapi
+
+    for _pid, port in find_instances():
+        if not port:
+            continue  # ещё прогревается
+        base = "http://127.0.0.1:%d" % port
+        stats = _probe_server(base)
+        if stats is not None:
+            return base, stats
+    return None, None
+
+
+def _post_multipart(url, field, filenames, datas, timeout=120.0):
+    """multipart/form-data руками (stdlib, без новых зависимостей — README)."""
+    boundary = "----asdama-cli-%d" % time.time_ns()
+    chunks = []
+    for fname, data in zip(filenames, datas):
+        chunks.append(
+            "--%s\r\nContent-Disposition: form-data; name=\"%s\"; filename=\"%s\"\r\n"
+            "Content-Type: application/octet-stream\r\n\r\n" % (boundary, field, fname))
+        chunks.append(data)
+        chunks.append("\r\n")
+    chunks.append("--%s--\r\n" % boundary)
+    body = b"".join(c.encode("utf-8") if isinstance(c, str) else c for c in chunks)
+    req = urllib.request.Request(
+        url, data=body,
+        headers={"Content-Type": "multipart/form-data; boundary=%s" % boundary})
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+def _server_search(base, datas):
+    """Поиск через запущенный сервер — тот же SearchService, что и локально:
+    /api/search (одно фото) или /api/search-multi (объединение улик).
+    decorate=0 — без data-URI карточек: CLI их не показывает, а каждый —
+    полный конвейер с rembg на лету (D53; старый сервер параметр игнорирует)."""
+    if len(datas) == 1:
+        return _post_multipart(base + "/api/search?decorate=false", "file", ["query"], datas)
+    return _post_multipart(base + "/api/search-multi?decorate=false", "files",
+                           ["query"] * len(datas), datas)
 
 
 def cmd_index(args, cfg):
@@ -50,17 +120,43 @@ def cmd_search(args, cfg):
     for path in args.photo:
         with open(path, "rb") as f:
             datas.append(f.read())
-    svc = SearchService(cfg, stub=args.stub, data_dir=args.data_dir)
-    svc.load_index()
-    if svc.stale():
-        print("ВНИМАНИЕ: индекс устарел (изменились модель/предобработка) — пересоберите: python -m app index")
 
-    if len(datas) == 1:
-        res = svc.search_bytes(datas[0])
-    else:
-        print("Мульти-запрос: %d фото — скор товара = max по всем парам «запрос × карточка»" % len(datas))
-        res = svc.search_multi_bytes(datas)
+    res = None
+    if not args.stub and not args.local:
+        # D53: если веб-интерфейс запущен — ищем через него (модель уже в
+        # памяти, ~1 с вместо ~12 с холодного старта torch+весов)
+        base, stats = _find_running_server(cfg)
+        if base is not None:
+            if stats.get("model") == "stub":
+                print("На %s запущен сервер со stub-моделью — ищу локально" % base)
+            else:
+                print("Веб-интерфейс уже запущен: %s — поиск через него" % base)
+                if stats.get("stale"):
+                    print("ВНИМАНИЕ: индекс сервера устарел (изменились модель/предобработка) — пересоберите: python -m app index")
+                if len(datas) > 1:
+                    print("Мульти-запрос: %d фото — скор товара = max по всем парам «запрос × карточка»" % len(datas))
+                try:
+                    res = _server_search(base, datas)
+                except Exception as e:
+                    print("Сервер не ответил на поиск (%s) — загружаю модель локально" % e)
 
+    if res is None:
+        svc = SearchService(cfg, stub=args.stub, data_dir=args.data_dir)
+        svc.load_index()
+        if svc.stale():
+            print("ВНИМАНИЕ: индекс устарел (изменились модель/предобработка) — пересоберите: python -m app index")
+        if len(datas) == 1:
+            res = svc.search_bytes(datas[0])
+        else:
+            print("Мульти-запрос: %d фото — скор товара = max по всем парам «запрос × карточка»" % len(datas))
+            res = svc.search_multi_bytes(datas)
+
+    _print_search_result(res)
+    return 0
+
+
+def _print_search_result(res):
+    """Одинаковый вывод для серверного и локального результата (D4)."""
     print("ВЕРДИКТ: " + res["verdict_text"])
     if res["verdict"] == "not_found":
         print("Лучшее сходство: %s (ниже порога)" % _fmt_score(res["best_score"]))
@@ -79,7 +175,6 @@ def cmd_search(args, cfg):
             print("- %s" % it["name"])
             print("  артикул %s | сходство %s" % (it["product_id"], _fmt_score(it["score"])))
             print("  %s" % it["wb_url"])
-    return 0
 
 
 def cmd_serve(args, cfg):
@@ -240,10 +335,11 @@ def main(argv=None):
     p_index.add_argument("--data-dir", default=None, help="каталог данных (по умолчанию data/)")
     p_index.add_argument("--stub", action="store_true", help="детерминированная заглушка вместо нейросети (для тестов)")
 
-    p_search = sub.add_parser("search", help="поиск по фото (можно нескольким: объединение улик)")
+    p_search = sub.add_parser("search", help="поиск по фото (можно нескольким: объединение улик); если веб-интерфейс запущен — поиск через него")
     p_search.add_argument("photo", nargs="+", help="путь(я) к фото запроса")
     p_search.add_argument("--data-dir", default=None, help="каталог данных (по умолчанию data/)")
-    p_search.add_argument("--stub", action="store_true", help="stub-эмбеддер (должен совпадать с тем, чем строился индекс)")
+    p_search.add_argument("--stub", action="store_true", help="stub-эмбеддер (должен совпадать с тем, чем строился индекс); всегда локально")
+    p_search.add_argument("--local", action="store_true", help="не использовать запущенный веб-интерфейс — грузить модель локально")
 
     p_serve = sub.add_parser("serve", help="веб-интерфейс (FastAPI); если уже запущен — покажет его адрес")
     p_serve.add_argument("--stub", action="store_true", help="stub-эмбеддер")
