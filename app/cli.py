@@ -1,4 +1,4 @@
-"""CLI по ТЗ — единая точка входа: python -m app index|search|serve|evaluate|build-db.
+"""CLI по ТЗ — единая точка входа: python -m app index|search|serve|stop|evaluate|build-db.
 CLI и веб показывают одно и то же решение (D4): вердикт, уверенность, карточки;
 тайминги стадий — только в вебе (D50: из CLI убраны по просьбе пользователя).
 """
@@ -83,8 +83,29 @@ def cmd_search(args, cfg):
 
 
 def cmd_serve(args, cfg):
+    from . import web
+    running = web.find_instances(exclude_pid=os.getpid())
+    if running:
+        # второй экземпляр не запускаем — показываем адрес уже работающего (D52)
+        print("Веб-интерфейс уже запущен — новый экземпляр не стартует:")
+        for pid, port in running:
+            print("  http://127.0.0.1:%s/  (PID %d)" % (port if port else "?", pid))
+        print("Остановить: python -m app stop")
+        return 0
     from .web import run
     run(cfg, stub=args.stub)
+    return 0
+
+
+def cmd_stop(args, cfg):
+    from .web import stop_instances
+    stopped = stop_instances()
+    if not stopped:
+        print("Запущенных экземпляров веб-интерфейса нет")
+        return 0
+    parts = ["PID %d%s" % (pid, ", порт %d" % port if port else "")
+             for pid, port in stopped]
+    print("Остановлено: %d (%s)" % (len(stopped), "; ".join(parts)))
     return 0
 
 
@@ -224,8 +245,10 @@ def main(argv=None):
     p_search.add_argument("--data-dir", default=None, help="каталог данных (по умолчанию data/)")
     p_search.add_argument("--stub", action="store_true", help="stub-эмбеддер (должен совпадать с тем, чем строился индекс)")
 
-    p_serve = sub.add_parser("serve", help="веб-интерфейс (FastAPI)")
+    p_serve = sub.add_parser("serve", help="веб-интерфейс (FastAPI); если уже запущен — покажет его адрес")
     p_serve.add_argument("--stub", action="store_true", help="stub-эмбеддер")
+
+    sub.add_parser("stop", help="остановить все запущенные экземпляры веб-интерфейса")
 
     p_eval = sub.add_parser("evaluate", help="оценка качества и подбор порогов на живых фото")
     p_eval.add_argument("--eval-dir", default="eval/photos", help="каталог живых фото (<артикул>-<N>.jpg)")
@@ -268,7 +291,7 @@ def main(argv=None):
     args = ap.parse_args(argv)
     cfg = load_config(args.config)
     return {"index": cmd_index, "search": cmd_search, "serve": cmd_serve,
-            "evaluate": cmd_evaluate, "build-db": cmd_build_db,
+            "stop": cmd_stop, "evaluate": cmd_evaluate, "build-db": cmd_build_db,
             "llm": cmd_llm, "ingest-eval": cmd_ingest_eval}[args.cmd](args, cfg)
 
 

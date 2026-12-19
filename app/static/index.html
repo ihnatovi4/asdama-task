@@ -269,7 +269,7 @@
 
         <div class="cmd">
           <code class="cmd-line">python -m app search <span class="arg">фото.jpg [ещё.jpg…]</span></code>
-          <div class="cmd-desc">Поиск игрушки по фото. Показывает стадии конвейера с таймингами, вердикт
+          <div class="cmd-desc">Поиск игрушки по фото. Показывает вердикт
             (точное совпадение / несколько вариантов / не найдено) и карточки: название из каталога, артикул,
             сходство в %, какое фото карточки совпало, ссылка на WB. До 4 фото одного объекта — улики
             объединяются (скор товара = максимум по всем парам «фото запроса × фото карточки»).</div>
@@ -281,11 +281,19 @@
 
         <div class="cmd">
           <code class="cmd-line">python -m app serve</code>
-          <div class="cmd-desc">Веб-интерфейс (эта страница). При старте печатает адрес сайта и URL приёма
-            для расширения (/ingest). Модель и индекс загружаются при старте — первый поиск быстрый.
-            Порт берётся из config.yaml (server.port) или переменной окружения PORT.</div>
+          <div class="cmd-desc">Веб-интерфейс (эта страница). Модель и индекс загружаются при старте —
+            первый поиск быстрый. Порт берётся из config.yaml (server.port) или переменной окружения PORT.
+            Повторный запуск второй экземпляр не создаёт: если сервер уже работает, печатается его адрес.</div>
           <div class="cmd-ex">python -m app serve</div>
           <div class="flag"><code>--stub</code><span>запуск на заглушке (мини-база из examples/mini)</span></div>
+        </div>
+
+        <div class="cmd">
+          <code class="cmd-line">python -m app stop</code>
+          <div class="cmd-desc">Останавливает все запущенные экземпляры веб-интерфейса: сервер завершается
+            корректно (незавершённые сборка базы/индексация при этом прерываются); зависший процесс добивается
+            принудительно.</div>
+          <div class="cmd-ex">python -m app stop</div>
         </div>
 
         <div class="cmd">
@@ -310,7 +318,7 @@
           <div class="cmd-ex">python -m app llm set --model "nvidia/nemotron-3.5-super-vl:free" --min-confidence 70</div>
           <div class="cmd-ex">python -m app llm set-key <span class="arg">(ключ вводится скрыто)</span></div>
           <div class="flag"><code>status</code><span>показать параметры, маску ключа и готовность арбитра</span></div>
-          <div class="flag"><code>set</code><span>изменить секцию llm в config.yaml: --model · --api-url · --min-confidence · --timeout · --key-file · --enable/--disable</span></div>
+          <div class="flag"><code>set</code><span>изменить секцию llm в config.yaml: --model · --api-url · --min-confidence · --timeout · --key-file · --thinking (default/low/off) · --enable/--disable</span></div>
           <div class="flag"><code>set-key</code><span>сохранить ключ в llm.key в корне репо (в git не попадает); без --key — скрытый ввод</span></div>
           <div class="cmd-note">Ключ приоритетнее ищется так: переменная окружения → llm.key → llm.api_key_file из конфига.</div>
         </div>

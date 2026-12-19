@@ -8,6 +8,7 @@
 import json
 import os
 import re
+import signal
 import subprocess
 import sys
 import threading
@@ -460,6 +461,88 @@ def _decorate_result(res, svc):
     return res
 
 
+# ---------- жизненный цикл экземпляров (serve/stop, D52) ----------
+
+_PS_SERVE_RE = re.compile(r"(?:^|[\s/])python[0-9.]*\s+-m\s+app\s+serve(?:\s|$)")
+
+
+def _alive(pid):
+    try:
+        out = subprocess.run(["ps", "-p", str(pid), "-o", "pid="],
+                             capture_output=True, text=True)
+    except OSError:
+        return False
+    return bool(out.stdout.strip())
+
+
+def _children_of(pids):
+    """Живые дочерние процессы (напр. build_db при сборке базы) — без них
+    остановленный serve оставил бы осиротевшую сборку."""
+    out = subprocess.run(["ps", "-axo", "pid=,ppid="],
+                         capture_output=True, text=True).stdout
+    kids = []
+    for line in out.splitlines():
+        parts = line.split()
+        if len(parts) >= 2 and parts[0].isdigit() and int(parts[1]) in pids:
+            kids.append(int(parts[0]))
+    return kids
+
+
+def find_instances(exclude_pid=None):
+    """Запущенные экземпляры веб-сервера: [(pid, порт или None)].
+
+    Процессы ищутся по cmdline «python -m app serve» (ps); порт — фактический
+    слушающий сокет (lsof), None — если ещё не открылся (прогрев). Свой процесс
+    исключается всегда (у самой команды serve cmdline совпадает с шаблоном)."""
+    pids = []
+    out = subprocess.run(["ps", "-axo", "pid=,command="],
+                         capture_output=True, text=True).stdout
+    for line in out.splitlines():
+        line = line.strip()
+        pid, _, cmd = line.partition(" ")
+        if not pid.isdigit() or int(pid) in (exclude_pid, os.getpid()):
+            continue
+        if _PS_SERVE_RE.search(cmd):
+            pids.append(int(pid))
+    instances = []
+    for pid in pids:
+        port = None
+        lsof = subprocess.run(
+            ["lsof", "-nP", "-iTCP", "-sTCP:LISTEN", "-a", "-p", str(pid)],
+            capture_output=True, text=True).stdout
+        m = re.search(r":(\d+)\s+\(LISTEN\)", lsof)
+        if m:
+            port = int(m.group(1))
+        instances.append((pid, port))
+    return instances
+
+
+def stop_instances(timeout=5.0):
+    """Остановить все экземпляры вместе с их дочерними процессами: SIGTERM
+    (uvicorn и build_db завершаются корректно), кто не вышел за timeout —
+    SIGKILL. Возвращает остановленные serve-экземпляры [(pid, порт или None)]
+    — те же кортежи, что find_instances()."""
+    victims = find_instances()
+    if not victims:
+        return []
+    pids = [pid for pid, _port in victims] + _children_of({pid for pid, _port in victims})
+    for pid in pids:
+        try:
+            os.kill(pid, signal.SIGTERM)
+        except ProcessLookupError:
+            pass
+    deadline = time.time() + timeout
+    while time.time() < deadline and any(_alive(pid) for pid in pids):
+        time.sleep(0.2)
+    for pid in pids:
+        if _alive(pid):
+            try:
+                os.kill(pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+    return victims
+
+
 def run(cfg=None, stub=False):
     import uvicorn
 
@@ -467,7 +550,5 @@ def run(cfg=None, stub=False):
     host = cfg.get("server", {}).get("host", "127.0.0.1")
     port = int(cfg.get("server", {}).get("port", 8765))
     app = create_app(cfg, SearchService(cfg, stub=stub))
-    print("Веб-интерфейс:            http://%s:%d/" % (host, port))
-    print("Адрес для popup расширения: http://%s:%d  (база без путей — /ingest и /ingest-eval подставятся сами)" % (host, port))
-    print("Приём фото для проверки:  http://%s:%d/ingest-eval  (тот же адрес в popup, путь подставится)" % (host, port))
+    print("Веб-интерфейс: http://%s:%d/" % (host, port))
     uvicorn.run(app, host=host, port=port, log_level="warning")

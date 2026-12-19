@@ -32,7 +32,7 @@ def test_cli_has_all_subcommands(capsys):
     with pytest.raises(SystemExit):
         main(["--help"])
     out = capsys.readouterr().out
-    for cmd in ("index", "search", "serve", "evaluate", "build-db"):
+    for cmd in ("index", "search", "serve", "stop", "evaluate", "build-db"):
         assert cmd in out
 
 

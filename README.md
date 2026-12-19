@@ -55,7 +55,7 @@ python -m app search examples/mini/query.png --stub --data-dir examples/mini
 2. Открыть каталог <https://www.wildberries.ru/catalog/zdorove/ozdorovlenie/tags/asdama>.
 3. Листать вниз / «показать ещё» — бейдж иконки показывает число собранных товаров (цель ≥ 100–150).
 4. Иконка → **«Экспорт в файл»** → сохранить JSON в `data/raw/`.
-   Альтернатива: если наше приложение запущено (`python -m app serve`) — в popup вписать адрес приёма (`http://127.0.0.1:8765/ingest`, печатается при старте сервера) и нажать «Отправить на сервер».
+   Альтернатива: если наше приложение запущено (`python -m app serve`) — в popup вписать адрес приёма (`http://127.0.0.1:8765/ingest`) и нажать «Отправить на сервер».
 5. Если установка расширения нежелательна — fallback-сниппет: вставить `extension/devtools-snippet.js` целиком в консоль DevTools на странице каталога, листать, затем вызвать `__dumpProducts()` (JSON копируется в буфер обмена). Подробности: `extension/README.md`.
 
 ### Шаг 2. Нормализация и скачивание фото
@@ -64,7 +64,7 @@ python -m app search examples/mini/query.png --stub --data-dir examples/mini
 python -m app build-db               # берёт data/raw/*.json (единая точка входа CLI)
 ```
 
-Всё приложение — одна точка входа `python -m app <команда>`: `index | search | serve | evaluate | build-db`. Параметры скачивания без флагов берутся из `config.yaml` (секция `collect`): `--images-per-product`, `--probe-max`, `--workers` переопределяют.
+Всё приложение — одна точка входа `python -m app <команда>`: `index | search | serve | stop | evaluate | build-db`. Параметры скачивания без флагов берутся из `config.yaml` (секция `collect`): `--images-per-product`, `--probe-max`, `--workers` переопределяют.
 
 Сборщик (только stdlib, код в `app/build_db.py`): нормализует дампы → `data/catalog.json` (id/артикул, точное название, бренд, ссылка WB) и скачивает фото карточек с открытого CDN WB. Адреса фото строятся из артикула по формуле (`vol = nmID // 100000`, `part = nmID // 1000`), на товар берётся до 6 фото (настройка `collect.images_per_product`): разные ракурсы повышают устойчивость поиска. CDN на отсутствующие фото отвечает картинкой-заглушкой вместо 404 — отфильтровывается по габаритам.
 
@@ -111,8 +111,9 @@ python -m app evaluate                       # метрики на живых ф
 
 ```bash
 python -m app index                 # построить/обновить индекс (инкрементально, с прогрессом и ETA)
-python -m app search photo.jpg      # CLI: стадии, вердикт, карточки с уверенность
-python -m app serve                 # веб: поиск, настройки, вкладка индексации; печатает URL приёма расширения
+python -m app search photo.jpg      # CLI: вердикт, карточки с уверенностью
+python -m app serve                 # веб: поиск, настройки, вкладка индексации; повторный запуск не создаёт дубль — покажет адрес запущенного
+python -m app stop                  # остановить все экземпляры веб-интерфейса (вместе с дочерней сборкой базы, если шла)
 ```
 
 Порт сервера — из `config.yaml` (`server.port`) или переменной `PORT`; не хардкодится.
