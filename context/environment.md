@@ -44,7 +44,7 @@
 - Предупреждения при каждом запуске (D49, 2026-12-18): `open_clip-torch 3.3.0` тянет transformers 5.x как обязательную зависимость, та требует torch ≥ 2.6 (на Intel Mac потолок 2.2.2 — D27; transformers в рантайме не используется) — шум гасится `TRANSFORMERS_VERBOSITY=error` из `app/model_cache.py`. Повторные запуски — офлайн из кэша: `set_hf_offline_if_cached` ставит `HF_HUB_OFFLINE=1` при закэшированном снапшоте (до импорта open_clip/timm); форсировать онлайн — `HF_HUB_OFFLINE=0`.
 
 ## Внешний репозиторий GitHub (2026-12-18)
-- Remote: `git@github.com:ihnatovi4/asdama-task.git` (private). Вся история запушена (86 коммитов, голова = актуальный `main`).
+- Remote: `git@github.com:ihnatovi4/asdama-task.git` (private). Вся история запушена (голова = актуальный `main`).
 - Пуш — через выделенный ключ `~/.ssh/github_ed25519` (`Host github.com` в `~/.ssh/config`, IdentitiesOnly). Ключ добавлен как **deploy-ключ репо asdama-task с write-доступом** (приветствие `Hi ihnatovi4/asdama-task!`) — другие репо он не пушит; личный `id_ed25519` занят deploy-ключом репо `debug`.
 
 ## Проверка «чистой машины»
