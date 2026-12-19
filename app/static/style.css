@@ -109,7 +109,6 @@ main { max-width: 960px; margin: 24px auto; padding: 0 20px; display: grid; gap:
 .prep-block { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
 .matched { font-size: 12px; color: var(--accent); margin-top: 4px; }
 
-footer { text-align: center; color: var(--muted); font-size: 12px; padding: 20px; }
 .err-msg { background: #fef2f2; color: var(--err); border: 1px solid #fecaca; border-radius: 12px; padding: 12px 16px; }
 .warn-msg { background: #fff7ed; color: var(--warn); border: 1px solid #fcd34d; border-radius: 12px; padding: 10px 16px; font-size: 13px; }
 
@@ -153,7 +152,8 @@ footer { text-align: center; color: var(--muted); font-size: 12px; padding: 20px
   background-position: right 10px center;
 }
 .hint { font-size: 11px; color: var(--muted); line-height: 1.35; }
-.settings-grid label.check { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--text); }
+.settings-grid label.check { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 14px; color: var(--text); }
+.settings-grid label.check .hint { flex-basis: 100%; }
 .row { display: flex; align-items: center; gap: 10px; margin: 8px 0; }
 .row button, .url-row button { padding: 8px 16px; border: 1px solid var(--accent); border-radius: 6px; background: #fff; color: var(--accent); font-weight: 600; cursor: pointer; }
 .row button.primary, .url-row button.primary { background: var(--accent); color: #fff; }
